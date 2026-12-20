@@ -1,0 +1,22 @@
+{
+ "id": "de-overview",
+ "name": "Deutschland (обзор)",
+ "version": 1,
+ "schema": 1,
+ "kind": "overview",
+ "region": "DE",
+ "bounds": [
+  5.8663153,
+  47.2701114,
+  15.0419309,
+  55.058541
+ ],
+ "minZoom": 0,
+ "maxZoom": 8,
+ "file": "de-overview.pmtiles",
+ "sizeBytes": 7517969,
+ "sha256": "c259146543aac06dc98512ec3d3ab00e60d43d4ed1deced2d7e372c6e4ec2dbd",
+ "source": "Overture Maps 2026-12-16.0 (OpenStreetMap-derived features only)",
+ "attribution": "© OpenStreetMap contributors (ODbL)",
+ "builtAt": "2026-12-20T15:18:05Z"
+}

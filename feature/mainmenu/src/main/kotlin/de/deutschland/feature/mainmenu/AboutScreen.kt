@@ -44,8 +44,10 @@ fun AboutScreen(onBack: () -> Unit) {
         }
         SectionCard("Картография") {
             Text(
-                "Картографические данные: © участники OpenStreetMap, лицензия ODbL. Офлайн-карта подключается " +
-                    "на этапе 2; публичные тайловые серверы OSM не используются.",
+                "Картографические данные: © участники OpenStreetMap, лицензия ODbL (Open Database License). " +
+                    "Пакеты собраны из выпуска Overture Maps Foundation, в них оставлены только объекты из OpenStreetMap. " +
+                    "Карта отображается движком MapLibre Native (BSD-2-Clause) полностью офлайн; публичные тайловые " +
+                    "серверы OSM не используются. Шрифты подписей: Noto Sans (SIL Open Font License).",
                 style = MaterialTheme.typography.bodyMedium,
             )
         }

@@ -37,6 +37,7 @@ fun MainMenuScreen(
     onCampaignOpened: () -> Unit,
     onNewCampaign: () -> Unit,
     onSettings: () -> Unit,
+    onMaps: () -> Unit,
     onAbout: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -77,6 +78,9 @@ fun MainMenuScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onSettings, modifier = Modifier.weight(1f)) { Text("Настройки") }
+                    OutlinedButton(onClick = onMaps, modifier = Modifier.weight(1f)) { Text("Офлайн-карты") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onAbout, modifier = Modifier.weight(1f)) { Text("Данные и лицензии") }
                 }
             }

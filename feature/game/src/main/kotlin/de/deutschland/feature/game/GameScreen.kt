@@ -39,6 +39,7 @@ import de.deutschland.simulation.engine.GameSpeed
 import de.deutschland.simulation.engine.model.WorldState
 
 enum class GameTab(val label: String, val glyph: String) {
+    MAP("Карта", "◎"),
     OVERVIEW("Обзор", "⌂"),
     ECONOMY("Экономика", "€"),
     MANAGEMENT("Управление", "⚙"),
@@ -47,13 +48,15 @@ enum class GameTab(val label: String, val glyph: String) {
 @Composable
 fun GameScreen(
     viewModel: GameViewModel,
+    /** The map tab is provided by feature:map; the game shell does not depend on the map engine. */
+    mapContent: @Composable () -> Unit,
     onOpenSandbox: () -> Unit,
     onExitToMenu: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
-    var tab by rememberSaveable { mutableStateOf(GameTab.OVERVIEW) }
+    var tab by rememberSaveable { mutableStateOf(GameTab.MAP) }
 
     LaunchedEffect(message) {
         message?.let {
@@ -95,6 +98,7 @@ fun GameScreen(
     ) { padding ->
         Box(Modifier.padding(padding)) {
             when (tab) {
+                GameTab.MAP -> mapContent()
                 GameTab.OVERVIEW -> OverviewTab(state)
                 GameTab.ECONOMY -> EconomyTab(state)
                 GameTab.MANAGEMENT -> ManagementTab(

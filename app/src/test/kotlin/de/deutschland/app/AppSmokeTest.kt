@@ -64,6 +64,10 @@ class AppSmokeTest {
         // Game shell: city name in the top bar and the bottom navigation.
         compose.waitUntilAtLeastOneExists(hasText("Бургомистр · Игрок"), timeout)
         compose.onNodeWithText("01.01.2025").assertExists()
+        // The map is the default tab; MapLibre's native renderer is not available on the JVM, so the
+        // map degrades to an explanatory message instead of crashing.
+        compose.waitUntilAtLeastOneExists(hasText("Картографический движок недоступен на этом устройстве"), timeout)
+        compose.onNodeWithText("Обзор").performClick()
 
         // Run the simulation at 10x until the first month is over.
         compose.onNodeWithText("10x").performClick()

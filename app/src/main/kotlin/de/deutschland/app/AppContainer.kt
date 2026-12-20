@@ -6,6 +6,8 @@ import de.deutschland.core.datastore.UserPreferencesRepository
 import de.deutschland.core.save.SaveStore
 import de.deutschland.data.game.CampaignRepository
 import de.deutschland.data.game.GameSessionManager
+import de.deutschland.data.geography.AssetPackSource
+import de.deutschland.data.geography.GeoPackRepository
 import de.deutschland.data.reference.ReferenceDataRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +32,8 @@ class AppContainer(context: Context) {
     private val saveStore by lazy { SaveStore(File(context.filesDir, "saves")) }
 
     val campaigns by lazy { CampaignRepository(database.campaignDao(), saveStore, reference, ioDispatcher) }
+    val geoPacks by lazy { GeoPackRepository(File(context.filesDir, "geo"), AssetPackSource(context.assets), ioDispatcher) }
+
     val sessions by lazy {
         GameSessionManager(appScope, campaigns, saveStore, preferences, ioDispatcher, simulationDispatcher)
     }

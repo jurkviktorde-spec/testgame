@@ -1,0 +1,22 @@
+{
+ "id": "de-th-low",
+ "name": "Thüringen (обзор)",
+ "version": 1,
+ "schema": 1,
+ "kind": "region",
+ "region": "DE-TH",
+ "bounds": [
+  9.8769608,
+  50.2043467,
+  12.6539368,
+  51.6492842
+ ],
+ "minZoom": 0,
+ "maxZoom": 10,
+ "file": "de-th-low.pmtiles",
+ "sizeBytes": 3048659,
+ "sha256": "9a6982bb2d572a3071884ff26dc866e03477a49b546b060f4d5eb6263a10d09c",
+ "source": "Overture Maps 2026-12-16.0 (OpenStreetMap-derived features only)",
+ "attribution": "© OpenStreetMap contributors (ODbL)",
+ "builtAt": "2026-12-20T15:16:03Z"
+}

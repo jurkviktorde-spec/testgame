@@ -9,8 +9,24 @@ android {
 
     defaultConfig {
         applicationId = "de.deutschland.game"
-        versionCode = 1
-        versionName = "0.1.0-stage1"
+        versionCode = 2
+        versionName = "0.2.0-stage2"
+    }
+
+    splits {
+        // One APK per CPU architecture keeps the download small (MapLibre ships native libraries);
+        // the universal APK contains all three.
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86_64")
+            isUniversalApk = true
+        }
+    }
+
+    androidResources {
+        // Map packs are already compressed (gzip tiles); storing them uncompressed allows streaming copy.
+        noCompress += listOf("pmtiles", "pbf")
     }
 
     testOptions {
@@ -38,6 +54,8 @@ dependencies {
     implementation(project(":feature:game"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:sandbox"))
+    implementation(project(":feature:map"))
+    implementation(project(":data:geography"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

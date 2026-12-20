@@ -17,6 +17,10 @@ import de.deutschland.feature.campaign.CitySelectionViewModel
 import de.deutschland.feature.game.GameScreen
 import de.deutschland.feature.game.GameViewModel
 import de.deutschland.feature.mainmenu.AboutScreen
+import de.deutschland.feature.map.MapTab
+import de.deutschland.feature.map.MapViewModel
+import de.deutschland.feature.map.PacksScreen
+import de.deutschland.feature.map.PacksViewModel
 import de.deutschland.feature.mainmenu.MainMenuScreen
 import de.deutschland.feature.mainmenu.MainMenuViewModel
 import de.deutschland.feature.sandbox.SandboxScreen
@@ -32,6 +36,7 @@ import kotlinx.serialization.Serializable
 @Serializable data class CityCardRoute(val ags: String)
 @Serializable data object GameRoute
 @Serializable data object SandboxRoute
+@Serializable data object PacksRoute
 
 @Composable
 fun DeutschlandNavHost(container: AppContainer, navController: NavHostController = rememberNavController()) {
@@ -45,6 +50,7 @@ fun DeutschlandNavHost(container: AppContainer, navController: NavHostController
                 onCampaignOpened = { navController.navigate(GameRoute) { launchSingleTop = true } },
                 onNewCampaign = { navController.navigate(CitySelectionRoute) },
                 onSettings = { navController.navigate(SettingsRoute) },
+                onMaps = { navController.navigate(PacksRoute) },
                 onAbout = { navController.navigate(AboutRoute) },
             )
         }
@@ -75,11 +81,19 @@ fun DeutschlandNavHost(container: AppContainer, navController: NavHostController
         }
         composable<GameRoute> {
             val vm: GameViewModel = viewModel(factory = viewModelFactory { initializer { GameViewModel(container.sessions) } })
+            val mapVm: MapViewModel = viewModel(factory = viewModelFactory {
+                initializer { MapViewModel(container.sessions, container.geoPacks, container.reference) }
+            })
             GameScreen(
                 vm,
+                mapContent = { MapTab(mapVm, onOpenPacks = { navController.navigate(PacksRoute) }) },
                 onOpenSandbox = { navController.navigate(SandboxRoute) },
                 onExitToMenu = { navController.popBackStack(MainMenuRoute, inclusive = false) },
             )
+        }
+        composable<PacksRoute> {
+            val vm: PacksViewModel = viewModel(factory = viewModelFactory { initializer { PacksViewModel(container.geoPacks) } })
+            PacksScreen(vm, onBack = { navController.popBackStack() })
         }
         composable<SandboxRoute> {
             val vm: SandboxViewModel = viewModel(factory = viewModelFactory { initializer { SandboxViewModel(container.sessions) } })
