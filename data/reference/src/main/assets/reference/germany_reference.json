@@ -1,0 +1,735 @@
+{
+ "schemaVersion": 1,
+ "populationSource": "Destatis, Bevölkerungsstand 31.12.2023 (Zensus-2022-Basis); in diesem Paket auf Tausend gerundet, vor Freigabe gegen GV-ISys prüfen",
+ "areaSource": "Destatis Gemeindeverzeichnis, Fläche in km²; gerundet, vor Freigabe prüfen",
+ "coordinatesSource": "Ungefähre Stadtmitte (WGS84); Stufe 2 ersetzt durch OSM-Geometrien",
+ "industriesSource": "Qualitative Einordnung der Hauptbranchen; nicht amtlich",
+ "license": "Destatis-Daten: Datenlizenz Deutschland – Namensnennung – Version 2.0 (dl-de/by-2-0)",
+ "states": [
+  {
+   "code": "SH",
+   "name": "Schleswig-Holstein",
+   "capital": "Kiel"
+  },
+  {
+   "code": "HH",
+   "name": "Hamburg",
+   "capital": "Hamburg"
+  },
+  {
+   "code": "NI",
+   "name": "Niedersachsen",
+   "capital": "Hannover"
+  },
+  {
+   "code": "HB",
+   "name": "Bremen",
+   "capital": "Bremen"
+  },
+  {
+   "code": "NW",
+   "name": "Nordrhein-Westfalen",
+   "capital": "Düsseldorf"
+  },
+  {
+   "code": "HE",
+   "name": "Hessen",
+   "capital": "Wiesbaden"
+  },
+  {
+   "code": "RP",
+   "name": "Rheinland-Pfalz",
+   "capital": "Mainz"
+  },
+  {
+   "code": "BW",
+   "name": "Baden-Württemberg",
+   "capital": "Stuttgart"
+  },
+  {
+   "code": "BY",
+   "name": "Bayern",
+   "capital": "München"
+  },
+  {
+   "code": "SL",
+   "name": "Saarland",
+   "capital": "Saarbrücken"
+  },
+  {
+   "code": "BE",
+   "name": "Berlin",
+   "capital": "Berlin"
+  },
+  {
+   "code": "BB",
+   "name": "Brandenburg",
+   "capital": "Potsdam"
+  },
+  {
+   "code": "MV",
+   "name": "Mecklenburg-Vorpommern",
+   "capital": "Schwerin"
+  },
+  {
+   "code": "SN",
+   "name": "Sachsen",
+   "capital": "Dresden"
+  },
+  {
+   "code": "ST",
+   "name": "Sachsen-Anhalt",
+   "capital": "Magdeburg"
+  },
+  {
+   "code": "TH",
+   "name": "Thüringen",
+   "capital": "Erfurt"
+  }
+ ],
+ "municipalities": [
+  {
+   "ags": "11000000",
+   "name": "Berlin",
+   "state": "BE",
+   "population": 3660000,
+   "areaKm2": 891.1,
+   "lat": 52.52,
+   "lon": 13.405,
+   "industries": [
+    "Öffentliche Verwaltung",
+    "IT und Start-ups",
+    "Tourismus",
+    "Gesundheitswirtschaft"
+   ]
+  },
+  {
+   "ags": "02000000",
+   "name": "Hamburg",
+   "state": "HH",
+   "population": 1900000,
+   "areaKm2": 755.1,
+   "lat": 53.551,
+   "lon": 9.994,
+   "industries": [
+    "Hafen und Logistik",
+    "Luftfahrtindustrie",
+    "Medien",
+    "Handel"
+   ]
+  },
+  {
+   "ags": "09162000",
+   "name": "München",
+   "state": "BY",
+   "population": 1510000,
+   "areaKm2": 310.7,
+   "lat": 48.137,
+   "lon": 11.576,
+   "industries": [
+    "Fahrzeugbau",
+    "Versicherungen",
+    "IT",
+    "Elektrotechnik"
+   ]
+  },
+  {
+   "ags": "05315000",
+   "name": "Köln",
+   "state": "NW",
+   "population": 1024000,
+   "areaKm2": 405.0,
+   "lat": 50.938,
+   "lon": 6.96,
+   "industries": [
+    "Medien",
+    "Versicherungen",
+    "Chemie",
+    "Fahrzeugbau"
+   ]
+  },
+  {
+   "ags": "06412000",
+   "name": "Frankfurt am Main",
+   "state": "HE",
+   "population": 775000,
+   "areaKm2": 248.3,
+   "lat": 50.11,
+   "lon": 8.682,
+   "industries": [
+    "Finanzwirtschaft",
+    "Luftverkehr",
+    "Messe",
+    "Chemie und Pharma"
+   ]
+  },
+  {
+   "ags": "05111000",
+   "name": "Düsseldorf",
+   "state": "NW",
+   "population": 631000,
+   "areaKm2": 217.4,
+   "lat": 51.227,
+   "lon": 6.773,
+   "industries": [
+    "Unternehmensdienste",
+    "Mode und Handel",
+    "Telekommunikation",
+    "Werbung"
+   ]
+  },
+  {
+   "ags": "08111000",
+   "name": "Stuttgart",
+   "state": "BW",
+   "population": 613000,
+   "areaKm2": 207.3,
+   "lat": 48.776,
+   "lon": 9.183,
+   "industries": [
+    "Fahrzeugbau",
+    "Maschinenbau",
+    "Zulieferindustrie",
+    "Forschung"
+   ]
+  },
+  {
+   "ags": "14713000",
+   "name": "Leipzig",
+   "state": "SN",
+   "population": 616000,
+   "areaKm2": 297.8,
+   "lat": 51.34,
+   "lon": 12.375,
+   "industries": [
+    "Logistik",
+    "Fahrzeugbau",
+    "Medien",
+    "Energiehandel"
+   ]
+  },
+  {
+   "ags": "05913000",
+   "name": "Dortmund",
+   "state": "NW",
+   "population": 595000,
+   "areaKm2": 280.7,
+   "lat": 51.514,
+   "lon": 7.468,
+   "industries": [
+    "Logistik",
+    "IT",
+    "Versicherungen",
+    "Forschung"
+   ]
+  },
+  {
+   "ags": "05113000",
+   "name": "Essen",
+   "state": "NW",
+   "population": 584000,
+   "areaKm2": 210.3,
+   "lat": 51.456,
+   "lon": 7.012,
+   "industries": [
+    "Energiewirtschaft",
+    "Handel",
+    "Unternehmensdienste"
+   ]
+  },
+  {
+   "ags": "04011000",
+   "name": "Bremen",
+   "state": "HB",
+   "population": 577000,
+   "areaKm2": 325.6,
+   "lat": 53.079,
+   "lon": 8.802,
+   "industries": [
+    "Luft- und Raumfahrt",
+    "Fahrzeugbau",
+    "Hafen und Logistik",
+    "Lebensmittel"
+   ]
+  },
+  {
+   "ags": "14612000",
+   "name": "Dresden",
+   "state": "SN",
+   "population": 566000,
+   "areaKm2": 328.5,
+   "lat": 51.05,
+   "lon": 13.738,
+   "industries": [
+    "Mikroelektronik",
+    "Forschung",
+    "Tourismus"
+   ]
+  },
+  {
+   "ags": "03241001",
+   "name": "Hannover",
+   "state": "NI",
+   "population": 548000,
+   "areaKm2": 204.2,
+   "lat": 52.375,
+   "lon": 9.732,
+   "industries": [
+    "Fahrzeugbau",
+    "Versicherungen",
+    "Messe"
+   ]
+  },
+  {
+   "ags": "09564000",
+   "name": "Nürnberg",
+   "state": "BY",
+   "population": 527000,
+   "areaKm2": 186.4,
+   "lat": 49.452,
+   "lon": 11.077,
+   "industries": [
+    "Elektrotechnik",
+    "Marktforschung",
+    "Logistik"
+   ]
+  },
+  {
+   "ags": "05112000",
+   "name": "Duisburg",
+   "state": "NW",
+   "population": 503000,
+   "areaKm2": 232.8,
+   "lat": 51.435,
+   "lon": 6.763,
+   "industries": [
+    "Stahlindustrie",
+    "Binnenhafen und Logistik"
+   ]
+  },
+  {
+   "ags": "05911000",
+   "name": "Bochum",
+   "state": "NW",
+   "population": 365000,
+   "areaKm2": 145.7,
+   "lat": 51.482,
+   "lon": 7.216,
+   "industries": [
+    "Hochschulen",
+    "Gesundheitswirtschaft",
+    "IT-Sicherheit"
+   ]
+  },
+  {
+   "ags": "05124000",
+   "name": "Wuppertal",
+   "state": "NW",
+   "population": 358000,
+   "areaKm2": 168.4,
+   "lat": 51.256,
+   "lon": 7.151,
+   "industries": [
+    "Chemie und Pharma",
+    "Maschinenbau"
+   ]
+  },
+  {
+   "ags": "05711000",
+   "name": "Bielefeld",
+   "state": "NW",
+   "population": 338000,
+   "areaKm2": 258.8,
+   "lat": 52.022,
+   "lon": 8.532,
+   "industries": [
+    "Lebensmittel",
+    "Maschinenbau",
+    "Bekleidung"
+   ]
+  },
+  {
+   "ags": "05314000",
+   "name": "Bonn",
+   "state": "NW",
+   "population": 335000,
+   "areaKm2": 141.1,
+   "lat": 50.737,
+   "lon": 7.098,
+   "industries": [
+    "Bundesbehörden",
+    "Logistik",
+    "Telekommunikation"
+   ]
+  },
+  {
+   "ags": "05515000",
+   "name": "Münster",
+   "state": "NW",
+   "population": 322000,
+   "areaKm2": 303.3,
+   "lat": 51.961,
+   "lon": 7.626,
+   "industries": [
+    "Hochschulen",
+    "Verwaltung",
+    "Versicherungen"
+   ]
+  },
+  {
+   "ags": "08222000",
+   "name": "Mannheim",
+   "state": "BW",
+   "population": 316000,
+   "areaKm2": 145.0,
+   "lat": 49.487,
+   "lon": 8.466,
+   "industries": [
+    "Chemie",
+    "Maschinenbau",
+    "Logistik"
+   ]
+  },
+  {
+   "ags": "08212000",
+   "name": "Karlsruhe",
+   "state": "BW",
+   "population": 306000,
+   "areaKm2": 173.5,
+   "lat": 49.007,
+   "lon": 8.404,
+   "industries": [
+    "IT",
+    "Energiewirtschaft",
+    "Justiz"
+   ]
+  },
+  {
+   "ags": "09761000",
+   "name": "Augsburg",
+   "state": "BY",
+   "population": 302000,
+   "areaKm2": 146.9,
+   "lat": 48.371,
+   "lon": 10.898,
+   "industries": [
+    "Maschinenbau",
+    "Luft- und Raumfahrt",
+    "Robotik"
+   ]
+  },
+  {
+   "ags": "06414000",
+   "name": "Wiesbaden",
+   "state": "HE",
+   "population": 283000,
+   "areaKm2": 203.9,
+   "lat": 50.078,
+   "lon": 8.24,
+   "industries": [
+    "Landesverwaltung",
+    "Versicherungen",
+    "Gesundheit"
+   ]
+  },
+  {
+   "ags": "01002000",
+   "name": "Kiel",
+   "state": "SH",
+   "population": 248000,
+   "areaKm2": 118.7,
+   "lat": 54.323,
+   "lon": 10.123,
+   "industries": [
+    "Schiffbau",
+    "Hafen",
+    "Hochschulen"
+   ]
+  },
+  {
+   "ags": "15003000",
+   "name": "Magdeburg",
+   "state": "ST",
+   "population": 241000,
+   "areaKm2": 201.0,
+   "lat": 52.12,
+   "lon": 11.627,
+   "industries": [
+    "Maschinenbau",
+    "Logistik",
+    "Landesverwaltung"
+   ]
+  },
+  {
+   "ags": "08311000",
+   "name": "Freiburg im Breisgau",
+   "state": "BW",
+   "population": 237000,
+   "areaKm2": 153.1,
+   "lat": 47.999,
+   "lon": 7.842,
+   "industries": [
+    "Hochschulen",
+    "Solarwirtschaft",
+    "Tourismus"
+   ]
+  },
+  {
+   "ags": "07315000",
+   "name": "Mainz",
+   "state": "RP",
+   "population": 220000,
+   "areaKm2": 97.8,
+   "lat": 49.993,
+   "lon": 8.247,
+   "industries": [
+    "Pharma und Biotechnologie",
+    "Medien",
+    "Landesverwaltung"
+   ]
+  },
+  {
+   "ags": "16051000",
+   "name": "Erfurt",
+   "state": "TH",
+   "population": 216000,
+   "areaKm2": 269.9,
+   "lat": 50.978,
+   "lon": 11.029,
+   "industries": [
+    "Logistik",
+    "Landesverwaltung",
+    "Mikroelektronik"
+   ]
+  },
+  {
+   "ags": "13003000",
+   "name": "Rostock",
+   "state": "MV",
+   "population": 210000,
+   "areaKm2": 181.4,
+   "lat": 54.092,
+   "lon": 12.099,
+   "industries": [
+    "Hafen",
+    "Schiffbau",
+    "Windenergie"
+   ]
+  },
+  {
+   "ags": "12054000",
+   "name": "Potsdam",
+   "state": "BB",
+   "population": 187000,
+   "areaKm2": 188.3,
+   "lat": 52.391,
+   "lon": 13.065,
+   "industries": [
+    "Forschung",
+    "Film und Medien",
+    "Landesverwaltung"
+   ]
+  },
+  {
+   "ags": "10041100",
+   "name": "Saarbrücken",
+   "state": "SL",
+   "population": 182000,
+   "areaKm2": 167.5,
+   "lat": 49.24,
+   "lon": 6.997,
+   "industries": [
+    "IT",
+    "Fahrzeugzulieferer",
+    "Landesverwaltung"
+   ]
+  },
+  {
+   "ags": "09562000",
+   "name": "Erlangen",
+   "state": "BY",
+   "population": 117000,
+   "areaKm2": 76.9,
+   "lat": 49.59,
+   "lon": 11.004,
+   "industries": [
+    "Medizintechnik",
+    "Hochschulen"
+   ]
+  },
+  {
+   "ags": "07211000",
+   "name": "Trier",
+   "state": "RP",
+   "population": 111000,
+   "areaKm2": 117.1,
+   "lat": 49.75,
+   "lon": 6.637,
+   "industries": [
+    "Tourismus",
+    "Hochschulen",
+    "Handel"
+   ]
+  },
+  {
+   "ags": "16053000",
+   "name": "Jena",
+   "state": "TH",
+   "population": 110000,
+   "areaKm2": 114.8,
+   "lat": 50.927,
+   "lon": 11.589,
+   "industries": [
+    "Optik und Photonik",
+    "Forschung"
+   ]
+  },
+  {
+   "ags": "13004000",
+   "name": "Schwerin",
+   "state": "MV",
+   "population": 98000,
+   "areaKm2": 130.5,
+   "lat": 53.629,
+   "lon": 11.416,
+   "industries": [
+    "Landesverwaltung",
+    "Tourismus"
+   ]
+  },
+  {
+   "ags": "08416041",
+   "name": "Tübingen",
+   "state": "BW",
+   "population": 92000,
+   "areaKm2": 108.1,
+   "lat": 48.52,
+   "lon": 9.054,
+   "industries": [
+    "Hochschulen",
+    "Biotechnologie"
+   ]
+  },
+  {
+   "ags": "09461000",
+   "name": "Bamberg",
+   "state": "BY",
+   "population": 79000,
+   "areaKm2": 54.6,
+   "lat": 49.898,
+   "lon": 10.902,
+   "industries": [
+    "Fahrzeugzulieferer",
+    "Brauereien",
+    "Tourismus"
+   ]
+  },
+  {
+   "ags": "03355022",
+   "name": "Lüneburg",
+   "state": "NI",
+   "population": 78000,
+   "areaKm2": 70.3,
+   "lat": 53.249,
+   "lon": 10.414,
+   "industries": [
+    "Hochschule",
+    "Tourismus",
+    "Handel"
+   ]
+  },
+  {
+   "ags": "16055000",
+   "name": "Weimar",
+   "state": "TH",
+   "population": 65000,
+   "areaKm2": 84.5,
+   "lat": 50.979,
+   "lon": 11.329,
+   "industries": [
+    "Kultur und Tourismus",
+    "Hochschulen"
+   ]
+  },
+  {
+   "ags": "14626110",
+   "name": "Görlitz",
+   "state": "SN",
+   "population": 56000,
+   "areaKm2": 67.5,
+   "lat": 51.152,
+   "lon": 14.987,
+   "industries": [
+    "Schienenfahrzeugbau",
+    "Tourismus"
+   ]
+  },
+  {
+   "ags": "09262000",
+   "name": "Passau",
+   "state": "BY",
+   "population": 54000,
+   "areaKm2": 69.6,
+   "lat": 48.567,
+   "lon": 13.431,
+   "industries": [
+    "Hochschule",
+    "Tourismus",
+    "Handel"
+   ]
+  },
+  {
+   "ags": "07313000",
+   "name": "Landau in der Pfalz",
+   "state": "RP",
+   "population": 47000,
+   "areaKm2": 83.0,
+   "lat": 49.199,
+   "lon": 8.118,
+   "industries": [
+    "Weinbau",
+    "Hochschule"
+   ]
+  },
+  {
+   "ags": "09762000",
+   "name": "Kaufbeuren",
+   "state": "BY",
+   "population": 46000,
+   "areaKm2": 40.0,
+   "lat": 47.88,
+   "lon": 10.622,
+   "industries": [
+    "Maschinenbau",
+    "Lebensmittel"
+   ]
+  },
+  {
+   "ags": "09764000",
+   "name": "Memmingen",
+   "state": "BY",
+   "population": 45000,
+   "areaKm2": 70.1,
+   "lat": 47.984,
+   "lon": 10.181,
+   "industries": [
+    "Maschinenbau",
+    "Logistik",
+    "Regionalflughafen"
+   ]
+  },
+  {
+   "ags": "07320000",
+   "name": "Zweibrücken",
+   "state": "RP",
+   "population": 34000,
+   "areaKm2": 70.6,
+   "lat": 49.247,
+   "lon": 7.37,
+   "industries": [
+    "Maschinenbau",
+    "Handel"
+   ]
+  }
+ ]
+}
