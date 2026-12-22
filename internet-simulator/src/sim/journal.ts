@@ -49,9 +49,15 @@ export class Journal {
     return Math.min(1, own + (n.t === 'dns' ? (k / (this.svc.get('dns') || 1)) * 3.2 * v.dns : n.t === 'cdn' ? (k / (this.svc.get('cdn') || 1)) * 2.4 * v.cdn : 0))
   }
   private end(e: JournalEntry) { return e.b || this.s.time }
+  /** Severity collected by an entry up to moment t; exact at every change of course, linear in between. */
+  effAt(e: JournalEntry, t: number): number {
+    const x = this.end(e); if (t <= e.a) return 0; if (t >= x) return e.eff
+    let a = e.a, v = 0; const h = e.h; for (let i = 0; i < h.length; i += 2) { if (h[i] >= t) return v + ((h[i + 1] - v) * (t - a)) / Math.max(1, h[i] - a); a = h[i]; v = h[i + 1] }
+    return v + ((e.eff - v) * (t - a)) / Math.max(1, x - a)
+  }
   /** Lost milliseconds within [a, b]. `manual` chooses whether manual switch-offs are counted. */
   private lost(list: [JournalEntry, number][], obj: boolean, a: number, b: number, manual: boolean): number {
-    if (!obj) { let v = 0; for (const [e, w] of list) { if (e.m && !manual) continue; const x = this.end(e), len = x - e.a; const o = Math.min(b, x) - Math.max(a, e.a); if (o > 0 && len > 0) v += (o / len) * e.eff * w } return Math.min(b - a, v) }
+    if (!obj) { let v = 0; for (const [e, w] of list) { if (e.m && !manual) continue; if (Math.min(b, this.end(e)) > Math.max(a, e.a)) v += (this.effAt(e, b) - this.effAt(e, a)) * w } return Math.min(b - a, v) }
     const pts: number[] = [], act: [number, number, number][] = []
     for (const [e, w] of list) { if (e.m && !manual) continue; const x = Math.max(a, e.a), y = Math.min(b, this.end(e)); if (y > x) { act.push([x, y, w]); pts.push(x, y) } }
     if (!act.length) return 0
@@ -109,7 +115,7 @@ export class Journal {
         const w = this.weight(e, id); if (w <= (this.isObject(id) ? 0 : 0.0002)) continue
         const o: OldEntity = (s.old[id] ??= { n: 0, m: 0, down: 0, manual: 0, longest: 0, fixSum: 0, days: {} }), len = e.b - e.a, total = (this.isObject(id) ? len : e.eff) * w
         o.down += total; if (e.m) { o.m++; o.manual += total } else { o.n++; o.longest = Math.max(o.longest, len); o.fixSum += len }
-        for (let d = Math.floor(e.a / DAY); d * DAY < e.b; d++) { const part = len ? total * ((Math.min(e.b, (d + 1) * DAY) - Math.max(e.a, d * DAY)) / len) : 0, x = (o.days[d] ??= [0, 0, 0]); x[0] = Math.round(x[0] + part); if (e.m) x[1] = Math.round(x[1] + part); else if (d === Math.floor(e.a / DAY)) x[2]++ }
+        for (let d = Math.floor(e.a / DAY); d * DAY < e.b; d++) { const p0 = Math.max(e.a, d * DAY), p1 = Math.min(e.b, (d + 1) * DAY), part = !len ? 0 : this.isObject(id) ? total * ((p1 - p0) / len) : (this.effAt(e, p1) - this.effAt(e, p0)) * w, x = (o.days[d] ??= [0, 0, 0]); x[0] = Math.round(x[0] + part); if (e.m) x[1] = Math.round(x[1] + part); else if (d === Math.floor(e.a / DAY)) x[2]++ }
       }
     }
     s.journal = s.journal.filter(e => !set.has(e)); const cutDay = Math.floor(s.time / DAY) - DAY_KEEP

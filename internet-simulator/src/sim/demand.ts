@@ -12,11 +12,16 @@ export function activity(localHour: number, dow: number): number {
   return v
 }
 
+/** Weekends and the holidays that change traffic almost everywhere. */
+export function restDay(c: Country, t: number): boolean {
+  const l = t + (c.tz[0]?.[0] ?? 0) * 3600000, w = (Math.floor(l / DAY) + 4) % 7; if (w === 0 || w === 6) return true
+  const d = new Date(l), k = (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); return k === 101 || (c.cont !== 'AS' && (k === 1225 || k === 1226)) || (c.cont === 'EU' && k === 501)
+}
 export interface WorldEvent { day: number; name: string; cont: string; from: number; to: number; mul: number }
 const EVENTS: [string, string][] = [
   ['Финал большого футбольного турнира', 'EU'], ['Финал чемпионата по киберспорту', 'AS'], ['Премьера долгожданного сериала', 'NA'], ['Большая онлайн-распродажа', 'AS'],
   ['Выход крупного обновления популярной игры', 'EU'], ['Трансляция космического запуска', 'NA'], ['Музыкальный фестиваль в прямом эфире', 'SA'], ['Финал кубка по крикету', 'AS'],
-  ['Международный конкурс песни', 'EU'], ['Финал континентального кубка по футболу', 'AF'], ['Регбийный финал', 'OC'], ['Большой экзамен онлайн', 'AS'],
+  ['Международный конкурс песни', 'EU'], ['Финал континентального кубка по футболу', 'AF'], ['Регбийный финал', 'OC'], ['Большой экзамен онлайн', 'AS'], ['Срочная новость облетела мир', 'EU'], ['Трансляция церемонии с красной дорожки', 'NA'], ['Вирусный ролик дня', 'SA'],
 ]
 /** One possible large event per calendar day, derived from the date so that it needs no saved state. */
 export function eventOfDay(day: number): WorldEvent | null {
