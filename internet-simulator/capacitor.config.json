@@ -1,0 +1,19 @@
+{
+  "appId": "app.internetsim",
+  "appName": "Симулятор интернета",
+  "webDir": "dist",
+  "backgroundColor": "#05080b",
+  "android": {
+    "backgroundColor": "#05080b",
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    }
+  }
+}
