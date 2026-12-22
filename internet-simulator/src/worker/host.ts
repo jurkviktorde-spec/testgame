@@ -5,6 +5,7 @@ import { KINDS } from '../sim/kinds'
 import { localHour } from '../sim/load'
 import { Metrics } from '../sim/metrics'
 import { groupOf, PROVIDERS } from '../sim/names'
+import { HOUR } from '../sim/repair'
 import { buildNotes } from '../sim/notify'
 import type { NotifySettings } from '../sim/settings'
 import { newGame, Sim, type SimEvent } from '../sim/sim'
@@ -46,18 +47,33 @@ export const running = () => !!sim && !paused
 let paused = true
 
 const nameOf = (id: string) => id === 'world' ? 'Весь мир' : id.startsWith('c:') ? world.countries.find(c => 'c:' + c.cc === id)?.name ?? id : id.startsWith('p:') ? PROVIDERS[id.slice(2)] ?? id : id.startsWith('s:') ? SERVICES.find(v => 's:' + v.id === id)?.name ?? id : sim.name(id)
+/** What the load of an object is on an ordinary day at time `t`. */
+function usualAt(id: string, t: number): number {
+  const L = sim.load
+  if (id === 'world') return -1
+  if (id.startsWith('c:')) return L.normalCountry(world.countries.findIndex(x => 'c:' + x.cc === id), t)
+  if (id.startsWith('s:')) return L.normalService(SERVICES.findIndex(v => 's:' + v.id === id), t)
+  if (id.startsWith('p:')) { let u = 0, q = 0; sim.w.nodes.forEach((n, i) => { if (groupOf(n) === id.slice(2)) { const k = n.srv ** 0.5; u += L.normal(i, t) * k; q += k } }); return q ? u / q : 0 }
+  return sim.w.cable(id) ? sim.cableNow(id, t).usual : L.normal(sim.w.nodeIdx.get(id)!, t)
+}
 /** Load, users and the usual value for anything that has a load. */
 function live(id: string) {
   const t = sim.s.time, L = sim.load
   if (id === 'world') return { load: sim.worldLoad(), usual: -1, users: sim.online, traffic: sim.worldTraffic() }
-  if (id.startsWith('c:')) { const c = world.countries.findIndex(x => 'c:' + x.cc === id); return { load: Math.min(1, L.countryLoad(c)), usual: L.normalCountry(c, t), users: sim.demand[c] - sim.offline[c], traffic: L.traffic[c] * 1e-6 } }
-  if (id.startsWith('s:')) { const k = SERVICES.findIndex(v => 's:' + v.id === id); return { load: Math.min(1, L.svc[k]), usual: L.normalService(k, t), users: L.svcUsers[k], traffic: 0 } }
-  if (id.startsWith('p:')) { const g = L.groupLoad(id.slice(2)); let u = 0, q = 0; sim.w.nodes.forEach((n, i) => { if (groupOf(n) === id.slice(2)) { const k = n.srv ** 0.5; u += L.normal(i, t) * k; q += k } }); return { load: g.load, usual: q ? u / q : 0, users: g.users, traffic: 0 } }
+  if (id.startsWith('c:')) { const c = world.countries.findIndex(x => 'c:' + x.cc === id); return { load: Math.min(1, L.countryLoad(c)), usual: usualAt(id, t), users: sim.demand[c] - sim.offline[c], traffic: L.traffic[c] * 1e-6 } }
+  if (id.startsWith('s:')) { const k = SERVICES.findIndex(v => 's:' + v.id === id); return { load: Math.min(1, L.svc[k]), usual: usualAt(id, t), users: L.svcUsers[k], traffic: 0 } }
+  if (id.startsWith('p:')) { const g = L.groupLoad(id.slice(2)); return { load: g.load, usual: usualAt(id, t), users: g.users, traffic: 0 } }
   if (sim.w.cable(id)) { const c = sim.cableNow(id); return { load: c.load, usual: c.usual, users: 0, traffic: Math.max(c.ab, c.ba) } }
   const v = sim.view(id); return { load: v.load, usual: v.usual, users: v.users, traffic: v.tbps }
 }
 function trend(id: string): number { const p = sim.metrics.series(id, id === 'world' ? 4 : 0, sim.s.time - 6 * 60000, sim.s.time); if (p.length < 4) return 0; const k = Math.max(1, p.length >> 2), a = p.slice(0, k).reduce((s, x) => s + x.v, 0) / k, b = p.slice(-k).reduce((s, x) => s + x.v, 0) / k; return b - a > 0.006 ? 1 : a - b > 0.006 ? -1 : 0 }
-const peak = (id: string) => { let m = 0; for (const p of sim.metrics.series(id, id === 'world' ? 4 : 0, sim.s.time - DAY, sim.s.time)) m = Math.max(m, p.v); return Math.max(m, live(id).load) }
+/** A world younger than a day has no full day of records yet, so the missing hours come from an ordinary day. */
+const quiet = new Map<string, number>()
+function usualPeak(id: string, until: number): number {
+  const key = `${id}|${Math.floor(until / HOUR)}`, known = quiet.get(key); if (known !== undefined) return known
+  let m = 0; for (let t = sim.s.time - DAY; t < until; t += 2 * HOUR) m = Math.max(m, usualAt(id, t)); if (quiet.size > 400) quiet.clear(); quiet.set(key, m); return m
+}
+const peak = (id: string) => { let m = sim.s.stats.since > sim.s.time - DAY ? usualPeak(id, sim.s.stats.since) : 0; for (const p of sim.metrics.series(id, id === 'world' ? 4 : 0, sim.s.time - DAY, sim.s.time)) m = Math.max(m, p.v); return Math.max(m, live(id).load) }
 function allUptime() { if (Math.abs(sim.s.time - uptimeCache.at) > 60000 * 5 || uptimeCache.at < 0) { uptimeCache.at = sim.s.time; uptimeCache.map = sim.journal.allObjects() } return uptimeCache.map }
 
 /** Everything the interface can ask for or order. */

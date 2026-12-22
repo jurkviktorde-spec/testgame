@@ -144,11 +144,13 @@ export class Sim {
     if (!n || n.t === 'land') srv += 12 + people * 0.00038
     return { people, devices, servers: Math.max(1, Math.round(srv)), by }
   }
+  /** Objects that a forecast treats as already off, so that switching off many cables counts the places that lose their last link. */
+  private assumed: string[] = []
   private edgeDownNow() {
     const w = this.w, down = new Uint8Array(w.edges.length)
-    for (const id in this.s.offs) {
+    for (const id of [...Object.keys(this.s.offs), ...this.assumed]) {
       if (id.startsWith('c:')) { const c = this.data.countries.findIndex(x => 'c:' + x.cc === id); w.edges.forEach((e, x) => { if (w.siteCountry[e.a] === c || w.siteCountry[e.b] === c) down[x] = 1 }); continue }
-      if (this.isOn(id)) continue; const ci = w.cableIdx.get(id); if (ci !== undefined) for (const e of w.cableEdges[ci]) down[e] = 1; else { const n = w.node(id); if (n?.t === 'land') for (const e of this.landingEdges(n)) down[e] = 1 }
+      if (this.isOn(id) && !this.assumed.includes(id)) continue; const ci = w.cableIdx.get(id); if (ci !== undefined) for (const e of w.cableEdges[ci]) down[e] = 1; else { const n = w.node(id); if (n?.t === 'land') for (const e of this.landingEdges(n)) down[e] = 1 }
     }
     for (const i of this.s.incidents) { const n = w.node(i.target); if (!n) { if (i.kind !== 'overload' && this.hw(i) > 0.5) for (const e of this.segCut(i.target, i.seg)) down[e] = 1 } else if (n.t === 'land' && this.hw(i) > 0.3) for (const e of this.landingEdges(n)) down[e] = 1 }
     return down
@@ -187,7 +189,7 @@ export class Sim {
   }
   make(p: PlannedIncident, bg: boolean): Incident {
     const def = KINDS[p.kind], n = this.w.node(p.target), cable = this.w.cable(p.target), C = this.data.countries
-    const cause = def.causes[Math.floor(p.r * def.causes.length)], top = p.impact.by[0]
+    const cause = def.causes[Math.floor(p.r * def.causes.length)], felt = (b: [number, number]) => b[1] * Math.sqrt(b[1] / Math.max(1, this.demand[b[0]])), top = p.impact.by.slice(0, 40).sort((a, b) => felt(b) - felt(a))[0] /* where it is noticed most */
     let lat: number, lon: number, place: string
     if (cable) {
       const g = cable.segs[Math.max(0, p.seg)], k = Math.floor((0.25 + p.r * 0.5) * (g.p.length / 2 - 1)) * 2
@@ -454,12 +456,12 @@ export class Sim {
     this.w.cables.forEach(c => o.push({ id: c.id, load: this.cableNow(c.id).load })); return o.sort((a, b) => b.load - a.load).slice(0, n)
   }
   /** Traffic of a cable: the busiest section counts. */
-  cableNow(id: string) {
+  cableNow(id: string, t = this.s.time) {
     const ci = this.w.cableIdx.get(id)!, r = this.net.last, c = this.w.cables[ci]; let load = 0, best = this.w.cableEdges[ci][0], ms = 0, cut = false
     for (const e of this.w.cableEdges[ci]) { const l = r?.load[e] ?? 0; if (l > load) { load = l; best = e } ms += this.w.edges[e].km / 100; if (r && this.edgeDown?.[e]) cut = true }
     const cap = best === undefined ? 0 : this.net.capOf(best) * (1 + this.cs(id).boost * 0.6), ab = r && best !== undefined ? r.down[best * 2] + UP * r.down[best * 2 + 1] : 0, ba = r && best !== undefined ? r.down[best * 2 + 1] + UP * r.down[best * 2] : 0, one = ms / Math.max(1, c.segs.length)
     const u = Math.min(1, load), lost = load > 1 ? 1 - 1 / load : load > 0.95 ? (load - 0.95) * 0.2 : 0
-    return { load: u, asked: load, cap, ab: Math.min(ab, cap), ba: Math.min(ba, cap), latency: one * 1 + 0.6 + (u > 0.8 ? (u - 0.8) * (40 + one) : 0), lost, lostAb: ab > cap ? 1 - cap / ab : ab / cap > 0.95 ? (ab / cap - 0.95) * 0.2 : 0, lostBa: ba > cap ? 1 - cap / ba : ba / cap > 0.95 ? (ba / cap - 0.95) * 0.2 : 0, cut, usual: best === undefined ? 0 : Math.min(1, this.net.usualFlow(best, this.s.time) / this.net.capOf(best)) }
+    return { load: u, asked: load, cap, ab: Math.min(ab, cap), ba: Math.min(ba, cap), latency: one * 1 + 0.6 + (u > 0.8 ? (u - 0.8) * (40 + one) : 0), lost, lostAb: ab > cap ? 1 - cap / ab : ab / cap > 0.95 ? (ab / cap - 0.95) * 0.2 : 0, lostBa: ba > cap ? 1 - cap / ba : ba / cap > 0.95 ? (ba / cap - 0.95) * 0.2 : 0, cut, usual: best === undefined ? 0 : Math.min(1, this.net.usualFlow(best, t) / this.net.capOf(best)) }
   }
   edgeCut(e: number) { return !!this.edgeDown?.[e] }
 
@@ -631,8 +633,8 @@ export class Sim {
   /** What will happen if these objects are switched off: people and devices that lose service, on top of current outages. */
   forecast(ids: string[]) {
     const C = this.data.countries, add = new Float64Array(C.length); let servers = 0
-    for (const id of ids) { if (!this.isOn(id)) continue; const o = this.offOf(id, 1 - (this.w.node(id) ? this.cutShare(id) : 0)); servers += o.servers; for (const [c, v] of o.by) add[c] += v }
-    let people = 0, devices = 0; for (let c = 0; c < C.length; c++) { const p = Math.max(0, Math.min(this.demand[c] * 0.97 - this.offline[c], add[c] * this.demand[c])); people += p; devices += p * C[c].dev }
+    for (const id of ids) { if (!this.isOn(id)) continue; const o = this.offOf(id, 1 - (this.w.node(id) ? this.cutShare(id) : 0)); servers += o.servers; for (const [c, v] of o.by) add[c] += v; this.assumed.push(id) }
+    this.assumed = []; let people = 0, devices = 0; for (let c = 0; c < C.length; c++) { const p = Math.max(0, Math.min(this.demand[c] * 0.97 - this.offline[c], add[c] * this.demand[c])); people += p; devices += p * C[c].dev }
     return { people: Math.round(people), devices: Math.round(devices), servers }
   }
   groupIds(g: string): string[] {

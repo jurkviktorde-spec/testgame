@@ -120,14 +120,14 @@ export class Globe {
   private breakAt(i: Incident): number { const c = this.w.cable(i.target); if (!c) return 0.5; const p = c.segs[Math.max(0, i.seg)].p, n = p.length / 2; let d = 0, best = 0, bd = 1e9, prev = at(p[0] / 100, p[1] / 100); const q = at(i.lat, i.lon); for (let k = 0; k < n; k++) { const v = at(p[k * 2] / 100, p[k * 2 + 1] / 100); d += v.distanceTo(prev); prev = v; const x = v.distanceTo(q); if (x < bd) { bd = x; best = d } } return d ? best / d : 0.5 }
   private flat(size: number, mat: THREE.Material, lat: number, lon: number, h = 1.003) { const m = new THREE.Mesh(PLANE, mat); at(lat, lon, h, m.position); m.lookAt(m.position.clone().multiplyScalar(2)); m.scale.setScalar(size); return m }
   private syncZones() {
-    const list = this.slow?.incidents ?? [], ids = new Set(list.map(i => i.id)), time = this.em?.uniforms.uTime; if (!time) return
+    const list = this.slow?.incidents ?? [], ids = new Set(list.map(zoneKey)), time = this.em?.uniforms.uTime; if (!time) return
     for (const [id, z] of this.zones) if (!ids.has(id)) { this.scene.remove(z.group); z.trail?.geometry.dispose(); this.zones.delete(id) }
     for (const i of list) {
-      let z = this.zones.get(i.id)
+      let z = this.zones.get(zoneKey(i))
       if (!z) {
         const mat = new THREE.ShaderMaterial({ vertexShader: S.markV, fragmentShader: S.markF, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, uniforms: { uTime: time, uKind: { value: 0 }, uK: { value: 1 }, uSeed: { value: Math.random() * 9 }, uCol: { value: col(S.BAD) } } })
         const zm = new THREE.ShaderMaterial({ vertexShader: S.markV, fragmentShader: S.zoneF, transparent: true, depthWrite: false, depthTest: false, uniforms: { uCol: { value: col(S.BAD) }, uK: { value: 0 }, uTime: time } })
-        const group = new THREE.Group(), ring = this.flat(0.1, mat, i.lat, i.lon, 1.004), zone = this.flat(zoneRadius(i), zm, i.lat, i.lon, 1.003); ring.renderOrder = 7; zone.renderOrder = 4; group.add(zone, ring); this.scene.add(group); z = { group, ring, zone, crew: null, trail: null, path: null, mat, zm, work: null }; this.zones.set(i.id, z)
+        const group = new THREE.Group(), ring = this.flat(0.1, mat, i.lat, i.lon, 1.004), zone = this.flat(zoneRadius(i), zm, i.lat, i.lon, 1.003); ring.renderOrder = 7; zone.renderOrder = 4; group.add(zone, ring); this.scene.add(group); z = { group, ring, zone, crew: null, trail: null, path: null, mat, zm, work: null }; this.zones.set(zoneKey(i), z)
       }
       if (i.start && i.route && !z.crew) {
         const p = i.route.p, v: THREE.Vector3[] = [], d = [0]
@@ -169,7 +169,7 @@ export class Globe {
     this.nodeM.uniforms.uPx.value = this.dpr; this.satM.uniforms.uPx.value = this.dpr; (this.stars.material as THREE.ShaderMaterial).uniforms.uPx.value = this.dpr
     const cu = this.cabM.uniforms; cu.uRes.value.set(this.W * this.dpr, this.H * this.dpr); cu.uW.value = clamp(1.15 + 0.9 / (alt + 0.35), 1.3, 3) * this.dpr; cu.uZoom.value = clamp(alt * 0.62, 0.05, 1.5); cu.uSpeed.value = this.snap.speed || this.snap.skip ? 1 : 0; cu.uDim.value = this.layer === 'load' || this.layer === 'uptime' ? 1.15 : clamp(1.05 - alt * 0.11, 0.62, 1)
     for (const i of this.slow?.incidents ?? []) {
-      const z = this.zones.get(i.id); if (!z) continue; const loss = lossAt(i, t), f = forecast(i, t), size = clamp(26 + Math.sqrt(i.impact.people / 1e6) * 7, 28, 74) * px; z.ring.scale.setScalar(size); z.mat.uniforms.uK.value = i.start ? 0.35 + 0.65 * loss : 1; z.mat.uniforms.uCol.value.set(...(loss < 0.3 && i.start ? S.WARN : S.BAD)); z.zm.uniforms.uK.value = this.selected === i.id ? clamp(loss + 0.25, 0, 1) : 0; z.zone.visible = this.selected === i.id
+      const z = this.zones.get(zoneKey(i)); if (!z) continue; const loss = lossAt(i, t), f = forecast(i, t), size = clamp(26 + Math.sqrt(i.impact.people / 1e6) * 7, 28, 74) * px; z.ring.scale.setScalar(size); z.mat.uniforms.uK.value = i.start ? 0.35 + 0.65 * loss : 1; z.mat.uniforms.uCol.value.set(...(loss < 0.3 && i.start ? S.WARN : S.BAD)); z.zm.uniforms.uK.value = this.selected === i.id ? clamp(loss + 0.25, 0, 1) : 0; z.zone.visible = this.selected === i.id
       if (z.crew && z.path && f) { const c = this.crewPos(z, i, t); z.crew.position.copy(c.p); const up = c.p.clone().normalize(), fw = c.dir.lengthSq() > 1e-12 ? c.dir.clone().projectOnPlane(up).normalize() : new THREE.Vector3(0, 1, 0).projectOnPlane(up).normalize(), rt = fw.clone().cross(up); z.crew.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(rt, fw, up)); z.crew.scale.setScalar((i.route!.kind === 'ship' ? 19 : 14) * px); z.trail!.visible = c.a < 1; z.work!.visible = i.stages[f.stage] && !['sail', 'drive', 'weather', 'locate', 'load', 'pack', 'find'].includes(i.stages[f.stage].id); (z.trail!.material as THREE.LineBasicMaterial).opacity = this.selected === i.id ? 0.8 : 0.32 } else if (z.work) z.work.visible = !!i.start
       if (z.work) z.work.scale.setScalar(30 * px)
     }
@@ -256,6 +256,8 @@ export class Globe {
 const PLANE = new THREE.PlaneGeometry(2, 2)
 /** Radius of the affected zone on the ground: grows with the number of people, from a city to a part of a continent. */
 export const zoneRadius = (i: { impact: { people: number } }) => clamp(0.035 + Math.sqrt(i.impact.people / 1e6) * 0.016, 0.04, 0.32)
+/** Worlds number their incidents from one, so the number alone is not enough after a change of the world. */
+const zoneKey = (i: Incident) => `${i.id}|${i.target}|${i.at}`
 const shortName = (n: { name: string; city: string; t: string }) => (n.t === 'cdn' || n.t === 'dns' ? n.city : n.name.length > 22 ? n.city : n.name)
 function draw(w: number, h: number, f: (c: CanvasRenderingContext2D) => void) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')!); const t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.colorSpace = THREE.NoColorSpace; return t }
 const once = <T,>(f: () => T) => { let v: T | undefined; return () => (v ??= f()) }

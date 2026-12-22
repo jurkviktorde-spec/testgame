@@ -42,7 +42,7 @@ export function Row({ icon: I, title, sub, end, onClick, tone = '', go = true }:
   return onClick ? <button type="button" class="row" onClick={() => { feel('tap'); onClick() }}>{in_}</button> : <div class="row still">{in_}</div>
 }
 export function Fact({ name, v, note, tone = '' }: { name: string; v: ComponentChildren; note?: ComponentChildren; tone?: string }) { return <div class={`fact ${tone}`}><small>{name}</small><b>{v}</b>{note && <em>{note}</em>}</div> }
-export function Trend({ v }: { v: number }) { return v > 0 ? <span class="trend up"><ArrowUp size={16} />растёт</span> : v < 0 ? <span class="trend down"><ArrowDown size={16} />падает</span> : <span class="trend"><ArrowRight size={16} />стабильно</span> }
+export function Trend({ v }: { v: number }) { return v > 0 ? <span class="trend rise"><ArrowUp size={16} />растёт</span> : v < 0 ? <span class="trend fall"><ArrowDown size={16} />падает</span> : <span class="trend"><ArrowRight size={16} />стабильно</span> }
 export const loadTone = (v: number) => (v >= 0.92 ? 'bad' : v >= 0.8 ? 'warn' : '')
 export function Meter({ name, v, text }: { name: string; v: number; text?: string }) { return <div class="meter"><small>{name}</small><i><u class={loadTone(v)} style={{ transform: `scaleX(${Math.max(0.004, Math.min(1, v))})` }} /></i><b>{text ?? pct(v)}</b></div> }
 export function Head({ icon: I, title, sub, tools, tone = '' }: { icon?: IconT; title: string; sub?: ComponentChildren; tools?: ComponentChildren; tone?: string }) {

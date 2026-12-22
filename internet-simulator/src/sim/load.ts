@@ -3,6 +3,7 @@ import { km } from './geo'
 import { SERVICES } from './journal'
 import { groupOf } from './names'
 import { hash01 } from './rng'
+import { CONSTELLATIONS } from './sats'
 import type { Country, NetNode } from './types'
 import type { World } from './world'
 
@@ -41,12 +42,14 @@ export class LoadModel {
   load: Float32Array; cpu: Float32Array; temp: Float32Array; users: Float32Array; reserve: Float32Array; asked: Float32Array
   /** per country: activity mix of the moment */ bytes: Float64Array; asks: Float64Array; traffic: Float64Array; surge: Float64Array; private prevOff: Float64Array
   lostShare: Record<string, Float64Array> = {}; countryPeak: Float64Array; svcPeak: Float64Array; svc: Float64Array; svcUsers: Float64Array
+  /** Satellites serve only their own subscribers, everything else serves whoever comes. */ private own: Float32Array
   private started = false; private C: Country[]
   constructor(private w: World) {
     const C = (this.C = w.data.countries), N = (this.n = w.nodes.length); this.cls = w.nodes.map(n => CLS[n.t])
     this.W = new Float32Array(N * C.length); const sum: Record<string, Float64Array> = {}
     w.nodes.forEach((n, i) => { const k = this.cls[i], s = (sum[k] ??= new Float64Array(C.length)); for (let c = 0; c < C.length; c++) { const v = this.pull(n, i, C[c], c); this.W[i * C.length + c] = v; s[c] += v } })
     for (let i = 0; i < N; i++) { const s = sum[this.cls[i]]; for (let c = 0; c < C.length; c++) if (s[c]) this.W[i * C.length + c] /= s[c] }
+    const all = C.reduce((s, c) => s + (c.pop * c.share) / 100, 0); this.own = new Float32Array(N).fill(1); w.nodes.forEach((n, i) => { if (this.cls[i] === 'sat') this.own[i] = (CONSTELLATIONS.find(x => x.id === n.id)?.users ?? 0) / (this.W[i * C.length] * all) })
     this.load = new Float32Array(N); this.cpu = new Float32Array(N); this.temp = new Float32Array(N).fill(24); this.users = new Float32Array(N); this.reserve = new Float32Array(N).fill(1); this.asked = new Float32Array(N); this.ref = new Float32Array(N).fill(1); this.peakUsers = new Float32Array(N).fill(1)
     this.bytes = new Float64Array(C.length); this.asks = new Float64Array(C.length); this.traffic = new Float64Array(C.length); this.surge = new Float64Array(C.length); this.prevOff = new Float64Array(C.length)
     this.countryPeak = new Float64Array(C.length).fill(1); this.svcPeak = new Float64Array(SERVICES.length).fill(1); this.svc = new Float64Array(SERVICES.length); this.svcUsers = new Float64Array(SERVICES.length)
@@ -71,7 +74,7 @@ export class LoadModel {
   normalAll(t: number) {
     const C = this.C, ask = new Float32Array(this.n), users = new Float32Array(this.n), traffic = new Float64Array(C.length), ev = null, on = new Float64Array(C.length), a = new Float64Array(C.length), b = new Float64Array(C.length), svc = new Float64Array(SERVICES.length)
     for (let c = 0; c < C.length; c++) { on[c] = onlineDemand(C[c], t, ev); a[c] = on[c] * LoadModel.mix(C[c], t, ASKS); b[c] = on[c] * LoadModel.mix(C[c], t); traffic[c] = b[c]; SERVICES.forEach((v, k) => { svc[k] += on[c] * LoadModel.use(C[c], t, v.id) }) }
-    for (let i = 0; i < this.n; i++) { const x = this.cls[i] === 'srv' || this.cls[i] === 'dns' ? a : b, o = i * C.length; let q = 0, u = 0; for (let c = 0; c < C.length; c++) { const v = this.W[o + c]; q += v * x[c]; u += v * on[c] } ask[i] = q; users[i] = u }
+    for (let i = 0; i < this.n; i++) { const x = this.cls[i] === 'srv' || this.cls[i] === 'dns' ? a : b, o = i * C.length; let q = 0, u = 0; for (let c = 0; c < C.length; c++) { const v = this.W[o + c]; q += v * x[c]; u += v * on[c] } ask[i] = q; users[i] = u * this.own[i] }
     return { ask, users, traffic, svc }
   }
   /** Ordinary load of one node at this hour, without outages, upgrades or special events. */
@@ -95,8 +98,8 @@ export class LoadModel {
     const tau = (s: number) => (first ? 1 : 1 - Math.exp(-sec / s)), kc = tau(35), kt = tau(1300)
     for (let i = 0; i < this.n; i++) {
       const x = inp[i], k = this.cls[i], src = k === 'srv' || k === 'dns' ? this.asks : this.bytes, s = norm[k], o = i * nC; let q = 0, u = 0
-      if (x.avail > 0) for (let c = 0; c < nC; c++) { const v = this.W[o + c]; if (v < 1e-5) continue; const f = (v * x.avail) / Math.max(0.02, s[c]); q += f * src[c]; u += f * online[c] }
-      this.asked[i] = q; this.users[i] = u
+      if (x.avail > 0) for (let c = 0; c < nC; c++) { const v = this.W[o + c]; if (v < 1e-5) continue; const f = (v * x.avail) / Math.max(0.02, s[c]); q += f * src[c]; u += (k === 'sat' ? v * x.avail : f) * online[c] }
+      this.asked[i] = q; this.users[i] = u * this.own[i]
       const raw = x.avail > 0 ? (q / this.ref[i] / (x.cap * x.avail)) * LoadModel.breathe(i, t, calm) + x.jam : 0
       // spare servers join when it gets busy, with a delay, and leave slowly
       const want = raw > 0.72 ? Math.min(1.3, raw / 0.72) : 1; this.reserve[i] += (want - this.reserve[i]) * tau(want > this.reserve[i] ? 700 : 2400)

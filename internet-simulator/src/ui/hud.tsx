@@ -18,7 +18,7 @@ export function Top() {
   const n = slow.incidents.length, waiting = slow.incidents.filter(i => !i.start).length, now = gameNow(), off = s.demand ? s.offline / s.demand : 0
   const [tone, text] = !n ? (Object.keys(slow.offs).length ? ['manual', `Выключено: ${Object.keys(slow.offs).length}`] : ['ok', 'Сеть работает']) : waiting ? ['bad', `${n} ${plural(n, 'авария', 'аварии', 'аварий')}`] : ['warn', `${n} в ремонте`]
   return <div class="top">
-    <button type="button" class="online" aria-label="Статистика" onClick={() => { feel('tap'); nav.open({ k: 'stats' }) }}><Num v={s.online} f={big} class="numeral" /><small>людей онлайн{off > 0.0005 && <em>, без связи {big(s.offline)}</em>}</small></button>
+    <button type="button" class="online" aria-label="Статистика" onClick={() => { feel('tap'); nav.open({ k: 'stats' }) }}><Num v={s.online} f={big} class="numeral" /><small>{off > 0.0005 ? <>онлайн, <em>без связи {big(s.offline)}</em></> : 'людей онлайн'}</small></button>
     <div class="top-r">
       <button type="button" class={`state ${tone}`} onClick={() => { feel('tap'); nav.open({ k: n ? 'incidents' : Object.keys(slow.offs).length ? 'offlist' : 'services' }) }}>{n ? <TriangleAlert size={18} /> : tone === 'manual' ? <Power size={18} /> : <ShieldCheck size={18} />}{text}</button>
       <button type="button" class="clock" aria-expanded={open} aria-label="Скорость времени" onClick={() => { feel('tap'); ui.set({ speedOpen: !open }) }}>{s.skip ? <FastForward size={16} /> : s.speed ? <Play size={15} /> : <Pause size={16} />}<span>{dayText(now)}, {s.skip || s.speed > 10 ? clock(now) : clockSec(now)}</span><b>{s.skip ? 'перемотка' : SPEEDS.find(x => x[0] === s.speed)?.[1] ?? `${s.speed}×`}</b></button>

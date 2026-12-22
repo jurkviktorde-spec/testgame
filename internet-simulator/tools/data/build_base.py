@@ -180,9 +180,10 @@ for want, cc, city, tb in rows("ix.txt"):
     c = [f for f in pdb if f["properties"]["country"] == cc and norm(f["properties"]["name"]).startswith(norm(want))]
     c = [f for f in c if norm(f["properties"]["name"]) == norm(want)] or [f for f in c if norm(city)[:4] in norm(f["properties"]["city"])] or c[:1]
     if not c: print("IX not in PeeringDB extract, dropped:", want, cc); continue
-    lon, lat = c[0]["geometry"]["coordinates"]; ll = P.idx.get((norm(city), cc))
+    ll = P.find(city, cc)  # the extract shifts exchanges by up to 100 km, so the city itself is the honest position
+    if not ll: print("IX city unknown:", want, city, cc, c[0]["geometry"]["coordinates"]); lon, lat = c[0]["geometry"]["coordinates"]
+    else: lat, lon = ll
     nm = re.sub(r"\s*(--.*|\(.*\)|BLUE.*|GREEN.*)$", "", c[0]["properties"]["name"].replace("::", " ").replace("(PTT.br) ", ""))
-    if ll and km(ll[0][:2], (lat, lon)) > 60: lat, lon = ll[0][:2]
     if any(n["name"] == nm and n["t"] == "ix" for n in nodes): continue
     add("ix", "ix", nm, nm, city, cc, lat, lon, 8 + float(tb) * 14, tb=float(tb))
 for L, op, ip, city, cc, adm, any_ in rows("dns_roots.txt"):
@@ -217,6 +218,7 @@ for n in nodes:
     assert n["id"] not in seen, n["id"]; seen[n["id"]] = 1
     assert n["cc"] in cidx, (n["name"], n["cc"])
 print("missing places:", P.missing)
+print("ambiguous places:", *(f"{k} -> {v[0]}" for k, v in P.ambiguous.items()), sep="\n  ")
 json.dump(dict(countries=countries, nodes=nodes, cables=cables, cities=[c for c in cities if c["pop"] > 150000 or c["cap"]]), open(f"{OUT}/base.json", "w"), ensure_ascii=False)
 from collections import Counter
 print(len(countries), "countries", round(sum(c["pop"] for c in countries) / 1e9, 2), "bn;", Counter(n["t"] for n in nodes), len(nodes), "nodes", len(cables), "cables")
