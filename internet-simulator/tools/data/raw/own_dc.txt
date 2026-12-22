@@ -1,0 +1,61 @@
+# company|city|cc|admin
+google|The Dalles|US|OR
+google|Council Bluffs|US|IA
+google|Lenoir|US|NC
+google|Moncks Corner|US|SC
+google|Pryor|US|OK
+google|Douglasville|US|GA
+google|Papillion|US|NE
+google|Midlothian|US|TX
+google|Henderson|US|NV
+google|Clarksville|US|TN
+google|Bridgeport|US|AL
+google|New Albany|US|OH
+google|Dublin|IE|
+google|Saint-Ghislain|BE|
+google|Hamina|FI|
+google|Delfzijl|NL|
+google|Middenmeer|NL|
+google|Fredericia|DK|
+google|Hanau am Main|DE|
+google|Skien|NO|
+google|Waltham Cross|GB|
+google|Changhua|TW|
+google|Inzai|JP|
+google|Singapore|SG|
+google|Quilicura|CL|
+meta|Prineville|US|OR
+meta|Forest City|US|NC
+meta|Altoona|US|IA
+meta|Fort Worth|US|TX
+meta|Papillion|US|NE
+meta|Los Lunas|US|NM
+meta|New Albany|US|OH
+meta|Sandston|US|VA
+meta|Eagle Mountain|US|UT
+meta|Social Circle|US|GA
+meta|DeKalb|US|IL
+meta|Gallatin|US|TN
+meta|Mesa|US|AZ
+meta|Huntsville|US|AL
+meta|Kuna|US|ID
+meta|Temple|US|TX
+meta|Luleå|SE|
+meta|Clonee|IE|
+meta|Odense|DK|
+meta|Singapore|SG|
+microsoft|Quincy|US|WA
+microsoft|Boydton|US|VA
+microsoft|Des Moines|US|IA
+microsoft|San Antonio|US|TX
+microsoft|Cheyenne|US|WY
+microsoft|Dublin|IE|
+microsoft|Middenmeer|NL|
+microsoft|Gävle|SE|
+apple|Maiden|US|NC
+apple|Mesa|US|AZ
+apple|Reno|US|NV
+apple|Prineville|US|OR
+apple|Newark|US|CA
+apple|Viborg|DK|
+apple|Guiyang|CN|

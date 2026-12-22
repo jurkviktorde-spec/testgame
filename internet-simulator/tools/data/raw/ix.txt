@@ -1,0 +1,138 @@
+# search string in PeeringDB name|cc|city|peak Tbps estimate
+DE-CIX Frankfurt|DE|Frankfurt|18
+DE-CIX Munich|DE|Munich|0.4
+DE-CIX Hamburg|DE|Hamburg|0.5
+DE-CIX Dusseldorf|DE|Dusseldorf|0.5
+DE-CIX New York|US|New York|2
+DE-CIX Madrid|ES|Madrid|1.5
+DE-CIX Marseille|FR|Marseille|0.6
+DE-CIX Istanbul|TR|Istanbul|0.8
+DE-CIX Dallas|US|Dallas|0.5
+DE-CIX Mumbai|IN|Mumbai|1.2
+DE-CIX Lisbon|PT|Lisbon|0.3
+DE-CIX Palermo|IT|Palermo|0.2
+AMS-IX|NL|Amsterdam|14
+AMS-IX Hong Kong|HK|Hong Kong|0.2
+AMS-IX Caribbean|CW|Willemstad|0.1
+NL-ix|NL|Amsterdam|4
+LINX LON1|GB|London|9
+LINX LON2|GB|London|4
+LINX NoVA|US|Ashburn|0.5
+LINX Manchester|GB|Manchester|0.5
+LINX Scotland|GB|Edinburgh|0.1
+LONAP|GB|London|1
+IX.br (PTT.br) São Paulo|BR|São Paulo|22
+IX.br (PTT.br) Rio de Janeiro|BR|Rio de Janeiro|5
+IX.br (PTT.br) Fortaleza|BR|Fortaleza|5
+IX.br (PTT.br) Porto Alegre|BR|Porto Alegre|2
+IX.br (PTT.br) Curitiba|BR|Curitiba|2
+IX.br (PTT.br) Salvador|BR|Salvador|1
+IX.br (PTT.br) Brasília|BR|Brasilia|1
+MSK-IX Moscow|RU|Moscow|6
+MSK-IX Saint-Petersburg|RU|St. Petersburg|1
+PITER-IX|RU|St. Petersburg|1.5
+JPNAP Tokyo|JP|Tokyo|6
+JPNAP Osaka|JP|Osaka|2
+JPIX TOKYO|JP|Tokyo|4
+BBIX Tokyo|JP|Tokyo|4
+Equinix Ashburn|US|Ashburn|6
+Equinix Chicago|US|Chicago|4
+Equinix Dallas|US|Dallas|4
+Equinix Los Angeles|US|Los Angeles|2
+Equinix San Jose|US|San Jose|3
+Equinix New York|US|New York|2
+Equinix Miami|US|Miami|2
+Equinix Singapore|SG|Singapore|5
+Equinix Tokyo|JP|Tokyo|2
+Equinix Hong Kong|HK|Hong Kong|2
+Equinix Sydney|AU|Sydney|2
+Equinix Paris|FR|Paris|2
+Equinix São Paulo|BR|São Paulo|2
+France-IX Paris|FR|Paris|2.5
+France-IX Marseille|FR|Marseille|1
+SwissIX|CH|Zurich|1
+VIX|AT|Vienna|1
+MIX-IT|IT|Milan|3
+NAMEX|IT|Rome|1
+TOP-IX|IT|Turin|0.4
+ESPANIX|ES|Madrid|1
+CATNIX|ES|Barcelona|0.2
+BNIX|BE|Brussels|0.5
+LU-CIX|LU|Luxembourg|0.2
+NIX.CZ|CZ|Prague|2
+Peering.cz|CZ|Prague|1.5
+NIX.SK|SK|Bratislava|0.4
+BIX|HU|Budapest|1.5
+EPIX.Katowice|PL|Katowice|1
+EPIX|PL|Warsaw|1.5
+InterLAN|RO|Bucharest|0.8
+BIX.BG|BG|Sofia|1
+GR-IX|GR|Athens|1
+SOX|RS|Belgrade|0.6
+Netnod Stockholm|SE|Stockholm|2
+STHIX|SE|Stockholm|0.5
+DIX|DK|Copenhagen|0.2
+NIX1|NO|Oslo|0.4
+FICIX|FI|Helsinki|0.6
+RIX|IS|Reykjavik|0.1
+INEX|IE|Dublin|1
+UA-IX|UA|Kyiv|2
+DTEL-IX|UA|Kyiv|2
+LITIX|LT|Vilnius|0.2
+IIX Estonia|EE|Tallinn|0.1
+Any2|US|Los Angeles|2
+SIX Seattle|US|Seattle|3
+NYIIX|US|New York|1
+FL-IX|US|Miami|3
+TorIX|CA|Toronto|2
+CANIX Montreal|CA|Montreal|0.5
+VANIX|CA|Vancouver|0.2
+MICE|US|Minneapolis|0.6
+Digital Realty Atlanta|US|Atlanta|0.5
+KCIX|US|Kansas City|0.2
+Denver|US|Denver|0.3
+PIT Santiago - PIT Chile|CL|Santiago|2
+PIT - Peru - Lima|PE|Lima|0.5
+AR-IX Cabase - Argentina|AR|Buenos Aires|2
+NAP Colombia|CO|Bogota|0.5
+IXP.MX|MX|Mexico|0.1
+IXPN|NG|Lagos|1
+KIXP|KE|Nairobi|0.6
+NAPAfrica IX Johannesburg|ZA|Johannesburg|4
+NAPAfrica IX Cape Town|ZA|Cape Town|1.5
+JINX|ZA|Johannesburg|0.5
+GIX|GH|Accra|0.2
+TIX|TZ|Dar es Salaam|0.1
+CAIX|EG|Cairo|0.1
+UIXP|UG|Kampala|0.2
+UAE-IX|AE|Dubai|2
+SAIX|SA|Riyadh|0.5
+LebIX|LB|Beirut|0.1
+IIX|IL|Tel Aviv|0.5
+Extreme IX Mumbai|IN|Mumbai|2
+Extreme IX Delhi|IN|Delhi|1.5
+NIXI|IN|Delhi|0.5
+BDIX|BD|Dhaka|0.5
+BKNIX|TH|Bangkok|0.6
+MyIX|MY|Kuala Lumpur|1.5
+SGIX|SG|Singapore|2
+IIX-Jakarta|ID|Jakarta|1
+IIX-JawaTimur|ID|Surabaya|0.3
+MekongIX|KH|Phnom Penh|0.1
+GetaFIX|PH|Manila|0.6
+HKIX|HK|Hong Kong|3
+TPIX|TW|Taipei|1
+KINX|KR|Seoul|1
+CNIX|CN|Beijing|0.5
+IX Australia Sydney|AU|Sydney|1
+IX Australia Perth|AU|Perth|0.4
+IX Australia Melbourne|AU|Melbourne|0.6
+MegaIX Sydney|AU|Sydney|1.5
+MegaIX Melbourne|AU|Melbourne|1
+AKL-IX|NZ|Auckland|0.4
+GU-IX|GU|Guam|0.05
+MIXP|MU|Port Louis|0.05
+KazNIX|KZ|Almaty|0.1
+MSK-IX Novosibirsk|RU|Novosibirsk|0.3
+MSK-IX Ekaterinburg|RU|Yekaterinburg|0.4
+MSK-IX Riga|LV|Riga|0.2

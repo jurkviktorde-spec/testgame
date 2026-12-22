@@ -1,0 +1,31 @@
+# name|ASN|HQ city|cc|admin|regions(continents weight)
+Arelion|1299|Stockholm|SE||EU:.5,NA:.3,AS:.1
+Lumen|3356|Monroe|US|LA|NA:.6,EU:.2,SA:.1
+Cogent Communications|174|Washington|US|DC|NA:.5,EU:.3
+NTT Global IP Network|2914|Tokyo|JP||AS:.5,NA:.3,EU:.1
+Tata Communications|6453|Mumbai|IN||AS:.4,NA:.2,EU:.2,AF:.1
+GTT Communications|3257|McLean|US|VA|EU:.4,NA:.3
+Telxius|12956|Madrid|ES||SA:.5,EU:.2,NA:.1
+Zayo|6461|Boulder|US|CO|NA:.5,EU:.1
+Hurricane Electric|6939|Fremont|US|CA|NA:.3,EU:.2,AS:.2
+Verizon Business|701|New York|US|NY|NA:.5
+AT&T|7018|Dallas|US|TX|NA:.6
+Deutsche Telekom|3320|Bonn|DE||EU:.5
+Orange|5511|Paris|FR||EU:.3,AF:.5
+Telecom Italia Sparkle|6762|Rome|IT||EU:.2,AF:.2,SA:.2,AS:.1
+PCCW Global|3491|Hong Kong|HK||AS:.4,OC:.1
+Singtel|7473|Singapore|SG||AS:.4,OC:.2
+Telstra International|4637|Sydney|AU||OC:.6,AS:.2
+Vodafone|1273|London|GB||EU:.3,AF:.2
+RETN|9002|London|GB||EU:.3,AS:.1
+Rostelecom|12389|Moscow|RU||EU:.2,AS:.1
+China Telecom|4134|Beijing|CN||AS:.5
+China Unicom|4837|Beijing|CN||AS:.4
+China Mobile International|58453|Hong Kong|HK||AS:.3
+KDDI|2516|Tokyo|JP||AS:.3
+SK Broadband|9318|Seoul|KR||AS:.2
+Bharti Airtel|9498|New Delhi|IN||AS:.4,AF:.2
+Liquid Intelligent Technologies|30844|Johannesburg|ZA||AF:.5
+Turk Telekom|9121|Ankara|TR||EU:.1,AS:.2
+Etisalat (e&)|8966|Abu Dhabi|AE||AS:.2,AF:.2
+Embratel (Claro)|4230|Rio de Janeiro|BR||SA:.6

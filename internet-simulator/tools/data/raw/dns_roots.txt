@@ -1,0 +1,14 @@
+# letter|operator|IPv4 (IANA)|home city|cc|admin|anycast towns (root-servers.org)
+A|Verisign, Inc.|198.41.0.4|Ashburn|US|VA|Amsterdam NL;Frankfurt am Main DE;London GB;Los Angeles US;Tokyo JP;Singapore SG;Stockholm SE;Marseille FR
+B|University of Southern California, Information Sciences Institute|170.247.170.2|Los Angeles|US|CA|Frankfurt am Main DE;Miami US;Santiago CL;Singapore SG
+C|Cogent Communications|192.33.4.12|Washington|US|DC|Bratislava SK;Madrid ES;Rio de Janeiro BR;Sydney AU;Santiago de Querétaro MX;Paris FR
+D|University of Maryland|199.7.91.13|College Park|US|MD|Abidjan CI;Aqaba JO;Bamako ML;Bangkok TH;Bogotá CO;Conakry GN
+E|NASA (Ames Research Center)|192.203.230.10|Mountain View|US|CA|Antananarivo MG;Arica CL;Baghdad IQ;Adelaide AU;Casablanca MA;Cebu City PH
+F|Internet Systems Consortium, Inc.|192.5.5.241|San Francisco|US|CA|Addis Ababa ET;Astana KZ;Belém BR;Kathmandu NP;Lagos NG;Moscow RU;Nairobi KE;Manaus BR
+G|US Department of Defense (NIC)|192.112.36.4|Columbus|US|OH|Honolulu US;Naples IT;Stuttgart DE;Tokyo JP
+H|US Army (Research Lab)|198.97.190.53|Aberdeen Proving Ground|US|MD|Dubai AE;Hong Kong HK;Johannesburg ZA;São Paulo BR;San Diego US;Sydney AU
+I|Netnod|192.36.148.17|Stockholm|SE||Amaravati IN;Ankara TR;Asunción PY;Cochabamba BO;Kigali RW;Lima PE;Oslo NO
+J|Verisign, Inc.|192.58.128.30|Reston|US|VA|Athens GR;Cape Town ZA;Dar es Salaam TZ;Dhaka BD;Kuwait City KW;Edinburgh GB
+K|RIPE NCC|193.0.14.129|Amsterdam|NL||Almaty KZ;Accra GH;Beirut LB;Buenos Aires AR;Belgrade RS;Doha QA;Dushanbe TJ
+L|ICANN|199.7.83.42|Los Angeles|US|CA|Blantyre MW;Cairo EG;Brazzaville CG;Honiara SB;Changsha CN;Anchorage US;Heraklion GR;Benghazi LY
+M|WIDE Project|202.12.27.33|Tokyo|JP||Ulaanbaatar MN;Osaka JP;Paris FR;Seoul KR;Colombo LK;Phnom Penh KH;Brisbane AU;Kaohsiung TW

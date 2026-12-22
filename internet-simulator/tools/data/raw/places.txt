@@ -1,0 +1,121 @@
+# name|cc|lat|lon  (landing sites and towns absent from or ambiguous in GeoNames extract)
+Sangano|AO|-9.55|13.21
+Kuakata|BD|21.82|90.12
+St. David's|BM|32.36|-64.65
+Tungku|BN|4.93|114.90
+Goose Bay|CA|53.30|-60.33
+Matombi|CG|-4.60|11.78
+Nanhui|CN|31.05|121.90
+Lingang|CN|30.90|121.93
+Chongming|CN|31.62|121.60
+Tolú|CO|9.52|-75.58
+Christmas Island|CX|-10.42|105.68
+Yeroskipou|CY|34.75|32.45
+Pentaskhinos|CY|34.80|33.60
+Nürnberg|DE|49.45|11.08
+Falkenstein|DE|50.478|12.371
+Blaabjerg|DK|55.75|8.16
+Gedser|DK|54.57|11.93
+Ras Ghareb|EG|28.36|33.08
+Abu Talat|EG|31.07|29.70
+Zafarana|EG|29.11|32.66
+Sopelana|ES|43.38|-2.99
+Kosrae|FM|5.33|163.00
+Funningsfjørður|FO|62.24|-6.93
+Penmarch|FR|47.81|-4.34
+Dunnet Bay|GB|58.60|-3.35
+Goonhilly|GB|50.02|-5.18
+Brean|GB|51.29|-3.01
+Whitesands|GB|50.08|-5.69
+Porthcurno|GB|50.04|-5.65
+Sizewell|GB|52.21|1.62
+Heraklion|GR|35.33|25.13
+Alupang|GU|13.49|144.78
+Agat|GU|13.39|144.66
+Piti|GU|13.46|144.69
+Tanguisson Point|GU|13.55|144.81
+Chung Hom Kok|HK|22.21|114.20
+Cape D'Aguilar|HK|22.21|114.26
+Deep Water Bay|HK|22.24|114.18
+Lantau|HK|22.22|113.92
+Puerto Cortés|HN|15.84|-87.95
+Anyer|ID|-6.06|105.92
+Lecanvey|IE|53.78|-9.68
+Clonee|IE|53.41|-6.42
+Killala|IE|54.21|-9.22
+Modiin|IL|31.90|35.01
+Seyðisfjörður|IS|65.26|-14.01
+Landeyjasandur|IS|63.55|-20.20
+Thorlákshöfn|IS|63.86|-21.38
+Emi|JP|35.20|140.36
+Maruyama|JP|34.98|139.97
+Chikura|JP|34.95|139.96
+Ajigaura|JP|36.39|140.61
+Kiritimati|KI|1.98|-157.47
+Mount Lavinia|LK|6.83|79.86
+Ngwesaung|MM|16.86|94.39
+Ulaanbaatar|MN|47.91|106.88
+St. Paul's Bay|MT|35.95|14.41
+Penang|MY|5.41|100.33
+Melaka|MY|2.20|102.25
+Qalhat|OM|22.70|59.37
+Al Seeb|OM|23.68|58.19
+Balboa|PA|8.95|-79.57
+Colón|PA|9.36|-79.90
+Lurín|PE|-12.28|-76.88
+Al Khobar|SA|26.28|50.21
+Katthammarsvik|SE|57.43|18.84
+Changi|SG|1.39|103.99
+Tuas|SG|1.30|103.65
+Katong|SG|1.30|103.90
+Rupert's Bay|SH|-15.92|-5.71
+Boosaaso|SO|11.28|49.18
+Sri Racha|TH|13.17|100.93
+Chaguaramas|TT|10.68|-61.64
+Tanshui|TW|25.17|121.44
+Toucheng|TW|24.86|121.82
+Fangshan|TW|22.26|120.66
+New York|US|40.7128|-74.006
+Nedonna Beach|US|45.64|-123.94
+Pacific City|US|45.20|-123.96
+Harbour Pointe|US|47.90|-122.32
+Keawaula|US|21.54|-158.24
+Kahe Point|US|21.35|-158.13
+Winema|US|45.13|-123.98
+Wall|US|40.16|-74.02
+Tortola|VG|18.43|-64.62
+Quy Nhon|VN|13.78|109.22
+Al Ghaydah|YE|16.21|52.18
+Amanzimtoti|ZA|-30.05|30.89
+Monterrey|MX|25.6844|-100.3172
+Newport|GB|51.5877|-2.9984
+Shenzhen|CN|22.5455|114.0683
+Miami|US|25.7743|-80.1937
+Belém|BR|-1.4558|-48.5044
+San Diego|US|32.7157|-117.1647
+Amaravati|IN|16.5417|80.5153
+Changsha|CN|28.1987|112.9709
+Anchorage|US|61.2181|-149.9003
+Dallas|US|32.7831|-96.8067
+Denver|US|39.7392|-104.9847
+Perth|AU|-31.9522|115.8614
+Cambridge|US|42.3751|-71.1056
+Atlanta|US|33.749|-84.388
+Newark|US|40.7357|-74.1724
+Lynn|US|42.4668|-70.9495
+Shirley|US|40.8015|-72.8676
+Brookhaven|US|40.7793|-72.9154
+Northport|US|40.9009|-73.3432
+Hollywood|US|26.0112|-80.1495
+Praia Grande|BR|-24.0058|-46.4028
+Salinas|EC|-2.2145|-80.9515
+Jacksonville|US|30.3322|-81.6557
+Hillsboro|US|45.5229|-122.9898
+La Union|PH|16.62|120.32
+Eureka|US|40.8021|-124.1637
+Jayapura|ID|-2.5337|140.7181
+Paddington|AU|-33.8842|151.2315
+Surabaya|ID|-7.2492|112.7508
+Fuzhou|CN|26.0614|119.3061
+Juneau|US|58.3019|-134.4197
+Charlestown|US|41.383|-71.6417

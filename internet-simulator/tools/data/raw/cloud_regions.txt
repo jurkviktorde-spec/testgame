@@ -1,0 +1,224 @@
+# provider|region code|city (GeoNames)|cc|admin hint
+aws|us-east-1|Ashburn|US|VA
+aws|us-east-2|Columbus|US|OH
+aws|us-west-1|San Jose|US|CA
+aws|us-west-2|Boardman|US|OR
+aws|ca-central-1|Montréal|CA|
+aws|ca-west-1|Calgary|CA|
+aws|mx-central-1|Santiago de Querétaro|MX|
+aws|sa-east-1|São Paulo|BR|
+aws|af-south-1|Cape Town|ZA|
+aws|ap-east-1|Hong Kong|HK|
+aws|ap-east-2|Taipei|TW|
+aws|ap-northeast-1|Tokyo|JP|
+aws|ap-northeast-2|Seoul|KR|
+aws|ap-northeast-3|Osaka|JP|
+aws|ap-south-1|Mumbai|IN|
+aws|ap-south-2|Hyderabad|IN|
+aws|ap-southeast-1|Singapore|SG|
+aws|ap-southeast-2|Sydney|AU|
+aws|ap-southeast-3|Jakarta|ID|
+aws|ap-southeast-4|Melbourne|AU|
+aws|ap-southeast-5|Kuala Lumpur|MY|
+aws|ap-southeast-6|Auckland|NZ|
+aws|ap-southeast-7|Bangkok|TH|
+aws|eu-central-1|Frankfurt am Main|DE|
+aws|eu-central-2|Zürich|CH|
+aws|eu-north-1|Stockholm|SE|
+aws|eu-south-1|Milan|IT|
+aws|eu-south-2|Zaragoza|ES|
+aws|eu-west-1|Dublin|IE|
+aws|eu-west-2|London|GB|
+aws|eu-west-3|Paris|FR|
+aws|il-central-1|Tel Aviv|IL|
+aws|me-central-1|Dubai|AE|
+aws|me-south-1|Manama|BH|
+gcp|africa-south1|Johannesburg|ZA|
+gcp|asia-east1|Changhua|TW|
+gcp|asia-east2|Hong Kong|HK|
+gcp|asia-northeast1|Tokyo|JP|
+gcp|asia-northeast2|Osaka|JP|
+gcp|asia-northeast3|Seoul|KR|
+gcp|asia-south1|Mumbai|IN|
+gcp|asia-south2|Delhi|IN|
+gcp|asia-southeast1|Singapore|SG|
+gcp|asia-southeast2|Jakarta|ID|
+gcp|asia-southeast3|Bangkok|TH|
+gcp|australia-southeast1|Sydney|AU|
+gcp|australia-southeast2|Melbourne|AU|
+gcp|europe-central2|Warsaw|PL|
+gcp|europe-north1|Hamina|FI|
+gcp|europe-north2|Stockholm|SE|
+gcp|europe-southwest1|Madrid|ES|
+gcp|europe-west1|Saint-Ghislain|BE|
+gcp|europe-west2|London|GB|
+gcp|europe-west3|Frankfurt am Main|DE|
+gcp|europe-west4|Delfzijl|NL|
+gcp|europe-west6|Zürich|CH|
+gcp|europe-west8|Milan|IT|
+gcp|europe-west9|Paris|FR|
+gcp|europe-west10|Berlin|DE|
+gcp|europe-west12|Turin|IT|
+gcp|me-central1|Doha|QA|
+gcp|me-central2|Dammam|SA|
+gcp|me-west1|Tel Aviv|IL|
+gcp|northamerica-northeast1|Montréal|CA|
+gcp|northamerica-northeast2|Toronto|CA|
+gcp|northamerica-south1|Santiago de Querétaro|MX|
+gcp|southamerica-east1|São Paulo|BR|
+gcp|southamerica-west1|Santiago|CL|
+gcp|us-central1|Council Bluffs|US|IA
+gcp|us-east1|Moncks Corner|US|SC
+gcp|us-east4|Ashburn|US|VA
+gcp|us-east5|Columbus|US|OH
+gcp|us-south1|Dallas|US|TX
+gcp|us-west1|The Dalles|US|OR
+gcp|us-west2|Los Angeles|US|CA
+gcp|us-west3|Salt Lake City|US|UT
+gcp|us-west4|Las Vegas|US|NV
+azure|australiacentral|Canberra|AU|
+azure|australiaeast|Sydney|AU|
+azure|australiasoutheast|Melbourne|AU|
+azure|austriaeast|Vienna|AT|
+azure|belgiumcentral|Brussels|BE|
+azure|brazilsouth|São Paulo|BR|
+azure|brazilsoutheast|Rio de Janeiro|BR|
+azure|canadacentral|Toronto|CA|
+azure|canadaeast|Québec|CA|
+azure|centralindia|Pune|IN|
+azure|centralus|Des Moines|US|IA
+azure|chilecentral|Santiago|CL|
+azure|denmarkeast|Copenhagen|DK|
+azure|eastasia|Hong Kong|HK|
+azure|eastus|Ashburn|US|VA
+azure|eastus2|Boydton|US|VA
+azure|francecentral|Paris|FR|
+azure|francesouth|Marseille|FR|
+azure|germanynorth|Berlin|DE|
+azure|germanywestcentral|Frankfurt am Main|DE|
+azure|indiasouthcentral|Hyderabad|IN|
+azure|indonesiacentral|Jakarta|ID|
+azure|israelcentral|Modiin|IL|
+azure|italynorth|Milan|IT|
+azure|japaneast|Tokyo|JP|
+azure|japanwest|Osaka|JP|
+azure|koreacentral|Seoul|KR|
+azure|koreasouth|Busan|KR|
+azure|malaysiawest|Kuala Lumpur|MY|
+azure|mexicocentral|Santiago de Querétaro|MX|
+azure|newzealandnorth|Auckland|NZ|
+azure|northcentralus|Chicago|US|IL
+azure|northeurope|Dublin|IE|
+azure|norwayeast|Oslo|NO|
+azure|norwaywest|Stavanger|NO|
+azure|polandcentral|Warsaw|PL|
+azure|qatarcentral|Doha|QA|
+azure|saudiarabiaeast|Dammam|SA|
+azure|southafricanorth|Johannesburg|ZA|
+azure|southafricawest|Cape Town|ZA|
+azure|southcentralus|San Antonio|US|TX
+azure|southindia|Chennai|IN|
+azure|southeastasia|Singapore|SG|
+azure|spaincentral|Madrid|ES|
+azure|swedencentral|Gävle|SE|
+azure|switzerlandnorth|Zürich|CH|
+azure|switzerlandwest|Geneva|CH|
+azure|taiwannorth|Taipei|TW|
+azure|uaecentral|Abu Dhabi|AE|
+azure|uaenorth|Dubai|AE|
+azure|uksouth|London|GB|
+azure|ukwest|Cardiff|GB|
+azure|westcentralus|Cheyenne|US|WY
+azure|westeurope|Middenmeer|NL|
+azure|westindia|Mumbai|IN|
+azure|westus|San Francisco|US|CA
+azure|westus2|Quincy|US|WA
+azure|westus3|Phoenix|US|AZ
+oracle|ap-sydney-1|Sydney|AU|
+oracle|ap-melbourne-1|Melbourne|AU|
+oracle|sa-saopaulo-1|São Paulo|BR|
+oracle|sa-vinhedo-1|Vinhedo|BR|
+oracle|ca-montreal-1|Montréal|CA|
+oracle|ca-toronto-1|Toronto|CA|
+oracle|sa-santiago-1|Santiago|CL|
+oracle|sa-valparaiso-1|Valparaíso|CL|
+oracle|sa-bogota-1|Bogotá|CO|
+oracle|eu-paris-1|Paris|FR|
+oracle|eu-marseille-1|Marseille|FR|
+oracle|eu-frankfurt-1|Frankfurt am Main|DE|
+oracle|ap-hyderabad-1|Hyderabad|IN|
+oracle|ap-mumbai-1|Mumbai|IN|
+oracle|ap-batam-1|Batam|ID|
+oracle|il-jerusalem-1|Jerusalem|IL|
+oracle|eu-milan-1|Milan|IT|
+oracle|eu-turin-1|Turin|IT|
+oracle|ap-osaka-1|Osaka|JP|
+oracle|ap-tokyo-1|Tokyo|JP|
+oracle|ap-kulai-2|Kulai|MY|
+oracle|mx-queretaro-1|Santiago de Querétaro|MX|
+oracle|mx-monterrey-1|Monterrey|MX|
+oracle|af-casablanca-1|Casablanca|MA|
+oracle|eu-amsterdam-1|Amsterdam|NL|
+oracle|me-riyadh-1|Riyadh|SA|
+oracle|me-jeddah-1|Jeddah|SA|
+oracle|eu-jovanovac-1|Kragujevac|RS|
+oracle|ap-singapore-1|Singapore|SG|
+oracle|af-johannesburg-1|Johannesburg|ZA|
+oracle|ap-seoul-1|Seoul|KR|
+oracle|ap-chuncheon-1|Chuncheon|KR|
+oracle|eu-madrid-1|Madrid|ES|
+oracle|eu-stockholm-1|Stockholm|SE|
+oracle|eu-zurich-1|Zürich|CH|
+oracle|me-abudhabi-1|Abu Dhabi|AE|
+oracle|me-dubai-1|Dubai|AE|
+oracle|uk-london-1|London|GB|
+oracle|uk-cardiff-1|Newport|GB|WLS
+oracle|us-ashburn-1|Ashburn|US|VA
+oracle|us-chicago-1|Chicago|US|IL
+oracle|us-phoenix-1|Phoenix|US|AZ
+oracle|us-sanjose-1|San Jose|US|CA
+alibaba|cn-qingdao|Qingdao|CN|
+alibaba|cn-beijing|Beijing|CN|
+alibaba|cn-zhangjiakou|Zhangjiakou|CN|
+alibaba|cn-huhehaote|Hohhot|CN|
+alibaba|cn-wulanchabu|Ulanqab|CN|
+alibaba|cn-hangzhou|Hangzhou|CN|
+alibaba|cn-shanghai|Shanghai|CN|
+alibaba|cn-shenzhen|Shenzhen|CN|
+alibaba|cn-heyuan|Heyuan|CN|
+alibaba|cn-guangzhou|Guangzhou|CN|
+alibaba|cn-chengdu|Chengdu|CN|
+alibaba|cn-zhongwei|Zhongwei|CN|
+alibaba|cn-hongkong|Hong Kong|HK|
+alibaba|ap-southeast-1|Singapore|SG|
+alibaba|ap-southeast-3|Kuala Lumpur|MY|
+alibaba|ap-southeast-5|Jakarta|ID|
+alibaba|ap-southeast-6|Manila|PH|
+alibaba|ap-southeast-7|Bangkok|TH|
+alibaba|ap-northeast-1|Tokyo|JP|
+alibaba|ap-northeast-2|Seoul|KR|
+alibaba|us-west-1|San Jose|US|CA
+alibaba|us-east-1|Ashburn|US|VA
+alibaba|eu-central-1|Frankfurt am Main|DE|
+alibaba|eu-west-1|London|GB|
+alibaba|me-east-1|Dubai|AE|
+alibaba|me-central-1|Riyadh|SA|
+alibaba|na-south-1|Mexico City|MX|
+hetzner|fsn1|Falkenstein|DE|
+hetzner|nbg1|Nürnberg|DE|
+hetzner|hel1|Tuusula|FI|
+hetzner|ash|Ashburn|US|VA
+hetzner|hil|Hillsboro|US|OR
+hetzner|sin|Singapore|SG|
+ovh|RBX|Roubaix|FR|
+ovh|GRA|Gravelines|FR|
+ovh|SBG|Strasbourg|FR|
+ovh|LIM|Limburg an der Lahn|DE|
+ovh|WAW|Warsaw|PL|
+ovh|ERI|Erith|GB|
+ovh|BHS|Beauharnois|CA|
+ovh|SGP|Singapore|SG|
+ovh|SYD|Sydney|AU|
+ovh|VIN|Warrenton|US|VA
+ovh|HIL|Hillsboro|US|OR
+ovh|YNM|Mumbai|IN|

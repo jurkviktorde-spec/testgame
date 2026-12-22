@@ -1,0 +1,159 @@
+Al Khobar|Эль-Хубар
+Altoona|Алтуна
+Amanzimtoti|Аманзимтоти
+Aqaba|Акаба
+Ashburn|Ашберн
+Astana|Астана
+Bandar Abbas|Бендер-Аббас
+Bandon|Бандон
+Barka|Барка
+Batam|Батам
+Beauharnois|Боарнуа
+Benghazi|Бенгази
+Blaabjerg|Блобьерг
+Boardman|Бордман
+Boca Raton|Бока-Ратон
+Boydton|Бойдтон
+Bridgeport|Бриджпорт
+Bude|Бьюд
+Bushehr|Бушир
+Cambridge|Кембридж
+Carcavelos|Каркавелуш
+Changi|Чанги
+Chania|Ханья
+Chikura|Тикура
+Chongming|Чунмин
+Christmas Island|Остров Рождества
+Clonee|Клони
+College Park|Колледж-Парк
+Copenhagen|Копенгаген
+Corfu|Корфу
+Cox's Bazar|Кокс-Базар
+Dallas|Даллас
+DeKalb|Декалб
+Delfzijl|Делфзейл
+Denver|Денвер
+Douglasville|Дугласвилл
+Dumai|Думай
+Eagle Mountain|Игл-Маунтин
+El Segundo|Эль-Сегундо
+Erith|Эрит
+Falkenstein|Фалькенштайн
+Forest City|Форест-Сити
+Fort Worth|Форт-Уэрт
+Fredericia|Фредерисия
+Fremont|Фримонт
+Fujairah|Фуджейра
+Gallatin|Галлатин
+Goose Bay|Гус-Бей
+Gqeberha|Гкеберха
+Gravelines|Гравлин
+Guam|Гуам
+Hamina|Хамина
+Hanau am Main|Ханау
+Henderson|Хендерсон
+Heraklion|Ираклион
+Hermosa Beach|Хермоса-Бич
+Hillsboro|Хилсборо
+Hollywood|Холливуд (Флорида)
+Hulhumale|Хулумале
+Inzai|Индзай
+Kahe Point|Кахе-Пойнт
+Kitaibaraki|Китаибараки
+Kulai|Кулай
+Kuna|Куна
+La Guaira|Ла-Гуайра
+Lannion|Ланьон
+Lantau|Лантау
+Las Toninas|Лас-Тонинас
+Lenoir|Ленуар
+Limburg an der Lahn|Лимбург-на-Лане
+Los Lunas|Лос-Лунас
+Lynn|Линн
+Maiden|Мейден
+Mangalia|Мангалия
+Marmaris|Мармарис
+Maruyama|Маруяма
+Mazara del Vallo|Мадзара-дель-Валло
+McLean|Маклин
+Melaka|Мелака
+Mersing|Мерсинг
+Mexico|Мехико
+Mexico City|Мехико
+Middenmeer|Мидденмер
+Midlothian|Мидлотиан
+Minneapolis|Миннеаполис
+Modiin|Модиин
+Moncks Corner|Монкс-Корнер
+Mountain View|Маунтин-Вью
+New Albany|Нью-Олбани
+Newport|Ньюпорт
+Ostend|Остенде
+Papillion|Папильон
+Penang|Пинанг
+Piti|Пити
+Port Said|Порт-Саид
+Praia Grande|Прая-Гранди
+Prineville|Прайнвилл
+Pryor|Прайор
+Quilicura|Киликура
+Quincy|Куинси
+Quy Nhon|Куинён
+Ras Ghareb|Рас-Гариб
+Reston|Рестон
+Roubaix|Рубе
+Saint-Ghislain|Сен-Гислен
+Saint-Hilaire-de-Riez|Сент-Илер-де-Рье
+Saipan|Сайпан
+Sandston|Сандстон
+Santiago de Querétaro|Керетаро
+Sesimbra|Сезимбра
+Shima|Сима
+Sihanoukville|Сиануквиль
+Sines|Синиш
+Social Circle|Сошал-Серкл
+Sopelana|Сопелана
+Sri Racha|Сирача
+St. Petersburg|Санкт-Петербург
+Tanshui|Тамшуй
+The Dalles|Те-Далс
+Toucheng|Тоучэн
+Tripoli|Триполи
+Tseung Kwan O|Чёнкуаньоу
+Tuas|Туас
+Tuusula|Туусула
+Tétouan|Тетуан
+Ulanqab|Уланчаб
+Vinhedo|Виньеду
+Wall|Уолл
+Waltham Cross|Уолтем-Кросс
+Warrenton|Уоррентон
+Washington|Вашингтон
+Whitesands|Уайтсэндс
+Yanbu|Янбу
+Yaren|Ярен
+Yeroskipou|Ероскипу
+Zafarana|Зафарана
+Zeebrugge|Зебрюгге
+Zhongwei|Чжунвэй
+Frankfurt|Франкфурт-на-Майне
+Frankfurt am Main|Франкфурт-на-Майне
+Virginia Beach|Вирджиния-Бич
+Aberdeen Proving Ground|Абердин (Мэриленд)
+Bellport|Беллпорт
+Shirley|Ширли
+Penmarch|Пенмарк
+Abu Talat|Абу-Талат
+Teriberka|Териберка
+Kingisepp|Кингисепп
+Sventoji|Швянтойи
+Nanhui|Наньхуэй
+Lingang|Линьган
+Duba|Дуба
+Al Faw|Эль-Фао
+Piti|Пити
+Agat|Агат
+Makaha|Макаха
+Pacific City|Пасифик-Сити
+Highbridge|Хайбридж
+Seixal|Сейшал

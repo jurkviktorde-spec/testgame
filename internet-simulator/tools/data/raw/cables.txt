@@ -1,0 +1,199 @@
+# name|year|length km|design capacity Tbps (estimate)|owner|paths: town CC > town CC ; branch
+MAREA|2018|6605|200|Microsoft, Meta, Telxius|Virginia Beach US>Sopelana ES
+Dunant|2021|6400|250|Google|Virginia Beach US>Saint-Hilaire-de-Riez FR
+Grace Hopper|2022|7191|350|Google|Bellport US>Bude GB;Bude GB>Sopelana ES
+Amitié|2023|6792|400|Microsoft, Meta, Orange, Vodafone|Lynn US>Bude GB;Bude GB>Le Porge FR
+Havfrue / AEC-2|2020|7851|108|Aqua Comms, Bulk, Meta, Google|Wall US>Lecanvey IE>Blaabjerg DK;Blaabjerg DK>Kristiansand NO
+AEC-1|2016|5536|78|Aqua Comms|Shirley US>Killala IE
+EXA Express|2015|4600|53|EXA Infrastructure|Halifax CA>Cork IE>Brean GB
+EXA North and South|2001|12200|14|EXA Infrastructure|Lynn US>Halifax CA>Dublin IE>Southport GB
+Apollo|2003|13000|40|Vodafone|Shirley US>Bude GB;Manasquan US>Lannion FR
+Atlantic Crossing-1 (AC-1)|1998|14301|20|Lumen|Brookhaven US>Whitesands GB>Beverwijk NL>Westerland DE
+Yellow / AC-2|2000|7001|15|Lumen|Bellport US>Bude GB
+FLAG Atlantic-1 (FA-1)|2001|14500|10|FLAG|Northport US>Whitesands GB;Island Park US>Plérin FR
+Tata TGN-Atlantic|2001|13000|18|Tata Communications|Wall US>Highbridge GB
+Tata TGN-Western Europe|2002|3578|18|Tata Communications|Highbridge GB>Seixal PT>Bilbao ES
+Greenland Connect|2009|4780|13|Tusass|Milton CA>Nuuk GL>Qaqortoq GL>Landeyjasandur IS
+FARICE-1|2004|1205|11|Farice|Seyðisfjörður IS>Funningsfjørður FO>Dunnet Bay GB
+DANICE|2009|2304|15|Farice|Landeyjasandur IS>Blaabjerg DK
+IRIS|2023|1750|132|Farice|Thorlákshöfn IS>Galway IE
+SHEFA-2|2008|1000|4|Shefa|Tórshavn FO>Lerwick GB>Banff GB
+Leif Erikson|2026|4200|300|Bulk|Goose Bay CA>Kristiansand NO
+Columbus-III|1999|9833|3|Telecom Italia Sparkle|Hollywood US>Ponta Delgada PT>Carcavelos PT>Conil de la Frontera ES>Mazara del Vallo IT
+EllaLink|2021|6200|100|EllaLink|Fortaleza BR>Praia CV>Funchal PT>Sines PT;Fortaleza BR>Cayenne GF
+Atlantis-2|2000|8500|2|Embratel, Telxius|Las Toninas AR>Rio de Janeiro BR>Fortaleza BR>Dakar SN>Praia CV>Las Palmas de Gran Canaria ES>Conil de la Frontera ES
+SACS|2018|6165|40|Angola Cables|Fortaleza BR>Sangano AO
+SAIL|2020|5800|32|China Unicom, Camtel|Fortaleza BR>Kribi CM
+Monet|2017|10556|64|Google, Algar, Angola Cables, Antel|Boca Raton US>Fortaleza BR>Santos BR
+Seabras-1|2017|10800|72|Seaborn|Wall US>Praia Grande BR
+BRUSA|2018|11000|138|Telxius|Virginia Beach US>San Juan PR>Fortaleza BR>Rio de Janeiro BR
+GlobeNet|2000|23500|12|V.tal|Tuckerton US>St. David's BM>Boca Raton US;Boca Raton US>Maiquetía VE>Fortaleza BR>Rio de Janeiro BR;Maiquetía VE>Barranquilla CO
+Malbec|2021|2600|108|V.tal, Meta|Rio de Janeiro BR>Praia Grande BR>Las Toninas AR
+Firmina|2024|14517|240|Google|Myrtle Beach US>Fortaleza BR>Praia Grande BR>Punta del Este UY>Las Toninas AR
+Tannat|2018|2000|90|Google, Antel|Santos BR>Maldonado UY>Las Toninas AR
+Junior|2018|390|60|Google|Rio de Janeiro BR>Praia Grande BR
+South American Crossing (SAC)|2000|20000|25|Lumen, Sparkle|Christiansted VI>Fortaleza BR>Rio de Janeiro BR>Santos BR>Las Toninas AR;Christiansted VI>Colón PA;Balboa PA>Buenaventura CO>Lurín PE>Valparaíso CL
+SAm-1|2001|25000|48|Telxius|Boca Raton US>San Juan PR>Fortaleza BR>Salvador BR>Rio de Janeiro BR>Santos BR>Las Toninas AR;Puerto San José GT>Salinas EC>Lurín PE>Arica CL>Valparaíso CL
+Curie|2020|10476|72|Google|El Segundo US>Balboa PA>Valparaíso CL
+Mistral|2021|7300|132|América Móvil, Telxius|Puerto San José GT>Salinas EC>Lurín PE>Arica CL>Valparaíso CL
+Humboldt|2026|14800|144|Google, Desarrollo País|Valparaíso CL>Papeete PF>Sydney AU
+AMX-1|2014|17800|90|América Móvil|Jacksonville US>Hollywood US>Cancún MX>Puerto Barrios GT>Barranquilla CO>Puerto Plata DO>San Juan PR>Fortaleza BR>Salvador BR>Rio de Janeiro BR
+PCCS|2015|6000|80|C&W, Telxius, Setar|Jacksonville US>Tortola VG>San Juan PR>Oranjestad AW>Willemstad CW>Cartagena CO>Colón PA;Balboa PA>Manta EC
+ARCOS-1|2001|8600|15|Liberty Networks|North Miami Beach US>Nassau BS>Puerto Plata DO>San Juan PR>Willemstad CW>Riohacha CO>Cartagena CO>Colón PA>Limón CR>Bluefields NI>Puerto Barrios GT>Belize City BZ>Cancún MX>North Miami Beach US
+Maya-1|2000|4323|1|Liberty Networks|Hollywood US>Cancún MX>Half Moon Bay KY>Puerto Cortés HN>Limón CR>Colón PA>Tolú CO
+CFX-1|2008|2400|13|Liberty Networks|Boca Raton US>Kingston JM>Cartagena CO
+ECFS|1995|1730|1|Liberty Networks|Tortola VG>Marigot MF>Basseterre KN>Saint John’s AG>Pointe-à-Pitre GP>Roseau DM>Fort-de-France MQ>Castries LC>Bridgetown BB>Kingstown VC>Saint George's GD>Port of Spain TT
+ALBA-1|2013|1860|5|Transbit, Telecom Venezuela|La Guaira VE>Santiago de Cuba CU;Santiago de Cuba CU>Ocho Rios JM
+SG-SCS|2010|1249|3|Telesur, GT&T|Chaguaramas TT>Georgetown GY>Totness SR
+Deep Blue One|2024|2250|12|Digicel, Orange|Chaguaramas TT>Georgetown GY>Paramaribo SR>Cayenne GF
+Fibralink|2006|1000|5|Liberty Networks|Kingston JM>Puerto Plata DO;Kingston JM>Port-au-Prince HT
+BDSNi|2006|2700|2|BTC|Port-au-Prince HT>Matthew Town BS>Nassau BS
+FASTER|2016|11629|60|Google, KDDI, China Mobile, Singtel|Bandon US>Chikura JP>Shima JP;Shima JP>Tanshui TW
+Unity / EAC-Pacific|2010|9620|8|Google, KDDI, Bharti Airtel|Redondo Beach US>Chikura JP
+JUPITER|2020|14557|60|Amazon, Meta, NTT, PLDT|Hermosa Beach US>Maruyama JP>Shima JP;Shima JP>Daet PH
+New Cross Pacific (NCP)|2018|13618|80|Microsoft, China Telecom, KT|Pacific City US>Maruyama JP>Busan KR>Chongming CN;Busan KR>Toucheng TW
+Trans-Pacific Express (TPE)|2008|17000|5|Verizon, China Telecom, KT|Nedonna Beach US>Maruyama JP>Geoje KR>Qingdao CN;Geoje KR>Chongming CN;Geoje KR>Tanshui TW
+PC-1|1999|20900|8|NTT|Grover Beach US>Shima JP;Harbour Pointe US>Ajigaura JP
+Tata TGN-Pacific|2002|22300|15|Tata Communications|Hillsboro US>Emi JP;Los Angeles US>Piti GU>Toyohashi JP
+Japan-U.S. CN|2001|22682|5|AT&T, NTT, KDDI|Morro Bay US>Makaha US>Shima JP>Kitaibaraki JP
+PLCN|2022|11806|144|Google, Meta|El Segundo US>Toucheng TW;El Segundo US>Baler PH
+Topaz|2023|7000|240|Google|Port Alberni CA>Takahagi JP>Shima JP
+Asia-America Gateway (AAG)|2009|20000|3|AT&T, PLDT, Telstra|San Luis Obispo US>Keawaula US>Tanguisson Point GU>La Union PH>Lantau HK>Vung Tau VN>Tungku BN>Mersing MY>Changi SG;Mersing MY>Sri Racha TH
+SEA-US|2017|14500|20|GTA, Telin, Globe|Hermosa Beach US>Makaha US>Piti GU>Davao PH>Manado ID
+Bifrost|2025|19888|180|Meta, Keppel, Telin|Winema US>Alupang GU>Davao PH>Balikpapan ID>Jakarta ID>Singapore SG
+Echo|2025|17184|144|Google, Meta|Eureka US>Agat GU>Jakarta ID>Singapore SG
+Hawaiki|2018|14000|120|BW Digital|Pacific City US>Kapolei US>Pago Pago AS>Mangawhai Heads NZ>Sydney AU
+Southern Cross NEXT|2022|13700|72|Southern Cross|Hermosa Beach US>Kiritimati KI>Apia WS>Suva FJ>Takapuna NZ>Sydney AU
+Southern Cross (SCCN)|2000|30500|20|Southern Cross|Hillsboro US>Kahe Point US>Suva FJ>Sydney AU>Takapuna NZ>Kahe Point US;Kahe Point US>Morro Bay US
+Telstra Endeavour|2008|9125|8|Telstra|Sydney AU>Keawaula US
+Honotua|2010|4650|10|OPT French Polynesia|Papeete PF>Kailua-Kona US
+Manatua|2020|3634|10|Avaroa, OPT|Apia WS>Alofi NU>Avarua CK>Papeete PF
+Gondwana-1|2008|2151|1|OPT New Caledonia|Nouméa NC>Sydney AU
+Tonga Cable|2013|827|10|Tonga Cable|Nuku‘alofa TO>Suva FJ
+ICN1|2014|1259|2|Interchange|Port Vila VU>Suva FJ
+Coral Sea Cable (CS²)|2019|4700|40|Vocus|Sydney AU>Port Moresby PG;Sydney AU>Honiara SB
+APNG-2|2006|1800|1|Telstra, Telikom PNG|Sydney AU>Port Moresby PG
+Kumul|2019|5457|8|PNG DataCo|Port Moresby PG>Alotau PG>Lae PG>Madang PG>Wewak PG>Vanimo PG>Jayapura ID
+PPC-1|2009|6900|3|TPG|Sydney AU>Madang PG>Piti GU
+HANTRU-1|2010|2917|1|Hannon Armstrong|Piti GU>Kolonia FM>Majuro MH
+Atisa|2017|279|7|Docomo Pacific|Piti GU>Saipan MP
+East Micronesia Cable|2025|2250|10|FSMTCC, BNL|Tarawa KI>Yaren NR>Kosrae FM>Kolonia FM
+Tasman Global Access (TGA)|2017|2288|20|Spark, Telstra, Vodafone|Raglan NZ>Narrabeen AU
+Tasman-2|1992|2300|1|Telstra, Spark|Auckland NZ>Paddington AU
+Australia-Japan Cable (AJC)|2001|12700|6|Telstra, Verizon, Softbank|Paddington AU>Tanguisson Point GU>Maruyama JP>Shima JP
+JGA|2020|9500|36|RTI, Google|Maroochydore AU>Piti GU>Minamiboso JP
+INDIGO-West|2019|4600|36|Google, SubPartners, Singtel|Perth AU>Jakarta ID>Singapore SG
+INDIGO-Central|2019|4850|36|Google, SubPartners, Singtel|Perth AU>Sydney AU
+Australia Singapore Cable (ASC)|2018|4600|40|Vocus|Perth AU>Anyer ID>Singapore SG;Anyer ID>Christmas Island CX
+Oman Australia Cable (OAC)|2022|9800|39|SUBCO|Perth AU>Muscat OM
+SEA-ME-WE 3|1999|39000|5|consortium|Norden DE>Ostend BE>Goonhilly GB>Penmarch FR>Sesimbra PT>Tétouan MA>Mazara del Vallo IT>Chania GR>Yeroskipou CY>Alexandria EG;Suez EG>Jeddah SA>Djibouti DJ>Muscat OM>Fujairah AE>Karachi PK>Mumbai IN>Kochi IN>Mount Lavinia LK>Pyapon MM>Satun TH>Penang MY>Tuas SG
+SEA-ME-WE 4|2005|20000|5|consortium|Marseille FR>Annaba DZ>Bizerte TN>Palermo IT>Alexandria EG;Suez EG>Jeddah SA>Fujairah AE>Karachi PK>Mumbai IN>Colombo LK>Chennai IN>Cox's Bazar BD>Satun TH>Melaka MY>Tuas SG
+SEA-ME-WE 5|2016|20000|36|consortium|Toulon FR>Catania IT>Marmaris TR>Abu Talat EG;Zafarana EG>Yanbu SA>Djibouti DJ>Al Hudaydah YE>Fujairah AE>Karachi PK>Matara LK>Kuakata BD>Ngwesaung MM>Dumai ID>Melaka MY>Tuas SG
+SEA-ME-WE 6|2026|21700|126|consortium|Marseille FR>Port Said EG;Ras Ghareb EG>Yanbu SA>Djibouti DJ>Fujairah AE>Karachi PK>Mumbai IN>Hulhumale MV>Matara LK>Chennai IN>Cox's Bazar BD>Satun TH>Morib MY>Tuas SG
+AAE-1|2017|25000|100|consortium|Marseille FR>Bari IT>Chania GR>Abu Talat EG;Zafarana EG>Jeddah SA>Djibouti DJ>Aden YE>Fujairah AE>Doha QA;Fujairah AE>Muscat OM>Karachi PK>Mumbai IN>Ngwesaung MM>Satun TH;Songkhla TH>Sihanoukville KH>Vung Tau VN>Cape D'Aguilar HK
+Europe India Gateway (EIG)|2011|15000|28|consortium|Bude GB>Sesimbra PT>Gibraltar GI>Monaco MC>Tripoli LY>Abu Talat EG;Zafarana EG>Jeddah SA>Djibouti DJ>Barka OM>Fujairah AE>Mumbai IN
+IMEWE|2010|12091|6|consortium|Marseille FR>Catania IT>Tripoli LB>Alexandria EG;Suez EG>Jeddah SA>Fujairah AE>Karachi PK>Mumbai IN
+FLAG Europe-Asia (FEA)|1997|28000|1|FLAG|Porthcurno GB>Estepona ES>Palermo IT>Alexandria EG;Suez EG>Aqaba JO>Jeddah SA>Fujairah AE>Mumbai IN>Penang MY>Satun TH;Songkhla TH>Lantau HK>Nanhui CN>Geoje KR>Miura JP
+FALCON|2006|10300|3|FLAG|Mumbai IN>Muscat OM>Bandar Abbas IR>Dubai AE>Doha QA>Manama BH>Dammam SA>Kuwait City KW>Al Faw IQ;Muscat OM>Al Ghaydah YE>Al Hudaydah YE>Port Sudan SD>Jeddah SA>Suez EG
+Tata TGN-Eurasia|2012|9000|10|Tata Communications|Marseille FR>Abu Talat EG;Zafarana EG>Jeddah SA>Mumbai IN
+Tata TGN-Gulf|2012|4031|10|Tata Communications|Mumbai IN>Qalhat OM>Fujairah AE>Dubai AE>Doha QA>Manama BH>Al Khobar SA
+Gulf Bridge International (GBI)|2012|5270|6|GBI|Fujairah AE>Dubai AE>Doha QA>Manama BH>Al Khobar SA>Kuwait City KW>Al Faw IQ;Fujairah AE>Bushehr IR;Fujairah AE>Mumbai IN
+FOG|1998|1300|1|consortium|Dubai AE>Doha QA>Manama BH>Kuwait City KW
+MENA Cable|2014|8800|6|Telecom Egypt|Mazara del Vallo IT>Chania GR>Abu Talat EG;Zafarana EG>Jeddah SA>Al Seeb OM
+Hawk|2011|3400|3|FLAG|Marseille FR>Yeroskipou CY>Alexandria EG
+TE North|2011|3634|20|Telecom Egypt|Marseille FR>Abu Talat EG;Marseille FR>Pentaskhinos CY
+MedNautilus|2001|7000|4|Sparkle|Catania IT>Chania GR>Haifa IL>Tel Aviv IL;Chania GR>Istanbul TR;Catania IT>Athens GR
+JONAH|2012|2300|12|Bezeq International|Bari IT>Tel Aviv IL
+Blue|2024|4700|400|Google, Sparkle|Genoa IT>Bastia FR>Rome IT>Palermo IT>Chania GR>Yeroskipou CY>Tel Aviv IL
+Raman|2026|6000|400|Google, Omantel, Sparkle|Aqaba JO>Duba SA>Djibouti DJ>Salalah OM>Mumbai IN
+CADMOS|1995|230|1|Cyta, Ogero|Pentaskhinos CY>Beirut LB
+UGARIT|1995|239|1|Cyta, Syrian Telecom|Pentaskhinos CY>Tartus SY
+ALETAR|1997|787|1|Syrian Telecom, Telecom Egypt|Tartus SY>Alexandria EG
+Medusa|2026|8760|480|AFR-IX|Lisbon PT>Tétouan MA>Zahara de los Atunes ES>Algiers DZ>Barcelona ES>Marseille FR>Bizerte TN>Mazara del Vallo IT>Tripoli LY>Chania GR>Yeroskipou CY>Port Said EG
+Didon|2014|170|8|Orange, Ooredoo|Kelibia TN>Mazara del Vallo IT
+Italy-Malta (GO-1)|2008|290|1|GO|Mazara del Vallo IT>St. Paul's Bay MT
+Italy-Libya|1998|570|1|Sparkle, LPTIC|Mazara del Vallo IT>Tripoli LY
+Silphium|2013|425|1|LPTIC|Darnah LY>Chania GR
+ALPAL-2|2002|312|1|Algérie Télécom|Algiers DZ>Palma ES
+Atlas Offshore|2007|1634|10|Maroc Telecom|Asilah MA>Marseille FR
+Adria-1|1996|440|1|HT, Albtelecom, OTE|Dubrovnik HR>Durrës AL>Corfu GR
+Ionian|2023|330|360|Grid Telecom, Islalink|Crotone IT>Preveza GR
+Caucasus Cable System|2008|1200|1|Caucasus Online|Balchik BG>Poti GE
+KAFOS|1997|538|1|Türk Telekom, Vivacom, Telekom Romania|Istanbul TR>Mangalia RO>Varna BG
+2Africa|2024|45000|180|Meta, China Mobile, MTN, Orange, Vodafone|Bude GB>Carcavelos PT>Barcelona ES>Marseille FR>Genoa IT>Tympaki GR>Port Said EG;Ras Ghareb EG>Duba SA>Yanbu SA>Port Sudan SD>Jeddah SA>Djibouti DJ>Berbera SO>Mogadishu SO>Mombasa KE>Dar es Salaam TZ>Nacala MZ>Mahajanga MG>Maputo MZ>Amanzimtoti ZA>Gqeberha ZA>Cape Town ZA>Luanda AO>Pointe-Noire CG>Moanda CD>Libreville GA>Lagos NG>Accra GH>Abidjan CI>Dakar SN>Las Palmas de Gran Canaria ES>Carcavelos PT;Djibouti DJ>Salalah OM>Barka OM>Karachi PK>Mumbai IN;Barka OM>Doha QA>Manama BH>Kuwait City KW>Al Faw IQ
+Equiano|2023|15000|144|Google|Sesimbra PT>Lomé TG>Lagos NG>Rupert's Bay SH>Swakopmund NA>Cape Town ZA
+WACS|2012|14530|14|consortium|Highbridge GB>Seixal PT>Las Palmas de Gran Canaria ES>Praia CV>Abidjan CI>Accra GH>Lomé TG>Lagos NG>Limbe CM>Matombi CG>Moanda CD>Sangano AO>Swakopmund NA>Cape Town ZA
+SAT-3/WASC|2002|14350|1|consortium|Sesimbra PT>Conil de la Frontera ES>Dakar SN>Abidjan CI>Accra GH>Cotonou BJ>Lagos NG>Douala CM>Libreville GA>Cacuaco AO>Cape Town ZA
+SAFE|2002|13500|1|consortium|Cape Town ZA>Amanzimtoti ZA>Saint-Paul RE>Port Louis MU>Kochi IN>Penang MY
+ACE|2012|17000|20|Orange|Penmarch FR>Carcavelos PT>Nouakchott MR>Dakar SN>Banjul GM>Bissau GW>Conakry GN>Freetown SL>Monrovia LR>Abidjan CI>Accra GH>Cotonou BJ>Lagos NG>Kribi CM>Bata GQ>São Tomé ST>Libreville GA>Cape Town ZA
+MainOne|2010|7000|10|Equinix|Seixal PT>Dakar SN>Accra GH>Lagos NG;Accra GH>Abidjan CI
+Glo-1|2010|9800|3|Globacom|Bude GB>Accra GH>Lagos NG
+NCSCS|2015|1100|13|Camtel|Kribi CM>Lagos NG
+Ceiba-2|2017|290|8|GITGE|Malabo GQ>Bata GQ>Kribi CM
+EASSy|2010|10500|36|consortium|Amanzimtoti ZA>Maputo MZ>Toliara MG>Moroni KM>Dar es Salaam TZ>Mombasa KE>Mogadishu SO>Djibouti DJ>Port Sudan SD
+SEACOM / TGN-Eurasia|2009|15000|12|SEACOM|Amanzimtoti ZA>Maputo MZ>Dar es Salaam TZ>Mombasa KE>Djibouti DJ>Zafarana EG;Mombasa KE>Mumbai IN
+TEAMS|2009|4500|5|Telkom Kenya, Etisalat|Mombasa KE>Fujairah AE
+DARE1|2021|4747|36|Djibouti Telecom|Mombasa KE>Mogadishu SO>Boosaaso SO>Djibouti DJ
+LION2|2012|2700|1|Orange|Mombasa KE>Mamoudzou YT>Antsiranana MG>Saint-Paul RE>Port Louis MU
+METISS|2021|3200|24|consortium|Amanzimtoti ZA>Tôlanaro MG>Saint-Paul RE>Port Louis MU
+Seychelles East Africa System (SEAS)|2012|1930|1|Cable & Wireless Seychelles|Victoria SC>Dar es Salaam TZ
+PEACE Cable|2022|25000|96|Peace Cable International|Marseille FR>Bizerte TN>St. Paul's Bay MT>Yeroskipou CY>Abu Talat EG;Zafarana EG>Jeddah SA>Karachi PK;Karachi PK>Victoria SC>Mombasa KE;Karachi PK>Hulhumale MV>Singapore SG
+Aden-Djibouti|1994|269|1|consortium|Aden YE>Djibouti DJ
+Saudi Arabia-Sudan-1 (SAS-1)|2003|333|1|stc, Sudatel|Jeddah SA>Port Sudan SD
+Bay of Bengal Gateway (BBG)|2016|8100|10|consortium|Barka OM>Fujairah AE>Mumbai IN>Mount Lavinia LK>Chennai IN>Penang MY
+i2i Cable Network|2002|3200|8|Bharti Airtel, Singtel|Chennai IN>Tuas SG
+Tata TGN-Tata Indicom (TIC)|2004|3175|5|Tata Communications|Chennai IN>Changi SG
+MIST|2025|8100|216|NTT, consortium|Singapore SG>Morib MY>Ngwesaung MM>Chennai IN>Mumbai IN
+IAX|2025|5700|200|Reliance Jio|Mumbai IN>Hulhumale MV>Matara LK>Chennai IN>Satun TH>Morib MY>Singapore SG
+CANI|2020|2300|3|BSNL|Chennai IN>Port Blair IN
+Dhiraagu-SLT|2006|850|1|Dhiraagu, SLT|Hulhumale MV>Colombo LK
+WARF|2007|700|1|ROL, BSNL|Hulhumale MV>Thiruvananthapuram IN
+Asia Pacific Gateway (APG)|2016|10400|54|consortium|Chikura JP>Shima JP>Busan KR>Nanhui CN>Toucheng TW>Tseung Kwan O HK>Da Nang VN>Songkhla TH>Kuantan MY>Changi SG
+APCN-2|2001|19000|3|consortium|Chikura JP>Kitaibaraki JP>Busan KR>Chongming CN>Tanshui TW>Lantau HK>Batangas PH;Lantau HK>Shantou CN;Lantau HK>Kuantan MY>Katong SG
+EAC-C2C|2002|36500|17|Telstra|Shima JP>Busan KR>Qingdao CN>Nanhui CN>Fangshan TW>Tseung Kwan O HK>Batangas PH>Changi SG;Tanshui TW>Ajigaura JP
+FNAL/RNAL|2001|9504|3|FLAG, Telstra|Lantau HK>Toucheng TW>Busan KR>Miura JP>Lantau HK
+Tata TGN-Intra Asia|2009|6700|10|Tata Communications|Changi SG>Vung Tau VN>Deep Water Bay HK>Ballesteros PH;Deep Water Bay HK>Maruyama JP;Ballesteros PH>Piti GU
+SJC|2013|8900|28|Google, KDDI, Singtel|Chikura JP>Chung Hom Kok HK>Shantou CN>Nasugbu PH>Telisai BN>Tuas SG
+SJC2|2025|10500|126|Meta, KDDI, Singtel|Chikura JP>Shima JP>Busan KR>Lingang CN>Tanshui TW>Chung Hom Kok HK>Quy Nhon VN>Songkhla TH>Changi SG
+Asia Direct Cable (ADC)|2024|9988|160|consortium|Maruyama JP>Shantou CN>Chung Hom Kok HK>Batangas PH>Quy Nhon VN>Sri Racha TH>Tuas SG
+ASE / Cahaya Malaysia|2012|8148|15|NTT, PLDT, TM|Maruyama JP>Daet PH>Tseung Kwan O HK>Mersing MY>Changi SG
+Apricot|2026|11972|211|Google, Meta, NTT|Minamiboso JP>Toucheng TW>Baler PH>Davao PH>Balikpapan ID>Batam ID>Tuas SG;Davao PH>Agat GU
+Thailand-Indonesia-Singapore (TIS)|2003|1100|1|CAT, Telin, Singtel|Songkhla TH>Batam ID>Changi SG
+Malaysia-Cambodia-Thailand (MCT)|2017|1300|30|TM, Telcotech, Symphony|Kuantan MY>Sihanoukville KH>Rayong TH
+Sistem Kabel Rakyat 1Malaysia (SKR1M)|2017|3800|12|TM, TIME|Mersing MY>Kuantan MY>Kuching MY>Miri MY>Kota Kinabalu MY
+Palapa Ring East|2019|6300|10|Palapa Timur Telematika|Kupang ID>Dili TL>Ambon ID>Sorong ID>Jayapura ID
+SMPCS|2015|8772|8|Telkom Indonesia|Makassar ID>Kendari ID>Ambon ID>Sorong ID>Manokwari ID>Jayapura ID
+IGG|2018|5300|32|Telin|Dumai ID>Batam ID>Singapore SG>Jakarta ID>Surabaya ID>Makassar ID>Balikpapan ID>Manado ID
+Timor-Leste South Submarine Cable (TLSSC)|2024|607|27|Government of Timor-Leste|Darwin AU>Dili TL
+North-West Cable System|2016|2100|10|Vocus|Darwin AU>Port Hedland AU
+Korea-Japan Cable Network (KJCN)|2002|500|3|KT, NTT, QTNet|Busan KR>Fukuoka JP
+Taiwan Strait Express-1 (TSE-1)|2013|260|6|consortium|Fuzhou CN>Tanshui TW
+Hokkaido-Sakhalin (HSCS)|2008|570|1|Rostelecom, NTT|Ishikari JP>Nevelsk RU
+Russia-Japan (RJCN)|2008|1800|1|Rostelecom, KDDI|Nakhodka RU>Joetsu JP
+Kamchatka-Sakhalin-Magadan|2016|1855|8|Rostelecom|Yuzhno-Sakhalinsk RU>Magadan RU;Yuzhno-Sakhalinsk RU>Petropavlovsk-Kamchatsky RU
+C-Lion1|2016|1172|144|Cinia|Helsinki FI>Rostock DE
+BCS East-West Interlink|1997|218|1|Arelion|Sventoji LT>Katthammarsvik SE
+Baltic Sea Submarine Cable (BSCS)|2000|1042|1|Arelion|Helsinki FI>Tallinn EE>Stockholm SE
+Eastern Light Sweden-Finland|2020|250|96|Eastern Light|Stockholm SE>Hanko FI>Helsinki FI
+Baltica|1997|437|1|TDC, Arelion, Orange Polska|Gedser DK>Ystad SE>Kołobrzeg PL
+LV-SE 1|2001|304|1|Tet|Ventspils LV>Nynäshamn SE
+Kingisepp-Kaliningrad|2021|1115|1|Rostelecom|Kingisepp RU>Kaliningrad RU
+Skagenfiber West|2020|173|96|GlobalConnect|Larvik NO>Hirtshals DK
+NO-UK|2021|700|216|Altibox|Stavanger NO>Newcastle upon Tyne GB
+TampNet Offshore FOC|1999|1200|5|Tampnet|Stavanger NO>Lowestoft GB
+Svalbard Undersea Cable|2004|2714|10|Space Norway|Harstad NO>Longyearbyen SJ
+Concerto|1999|550|2|EXA|Sizewell GB>Zandvoort NL>Zeebrugge BE
+CrossChannel Fibre|2021|149|160|Crosslake Fibre|Brighton GB>Dieppe FR
+HUGO|2015|477|1|JT|Porthcurno GB>Saint Peter Port GG>Saint Helier JE>Lannion FR
+CeltixConnect-1|2012|131|72|EXA|Dublin IE>Holyhead GB
+Isle of Man BT-MT1|1990|85|1|BT|Douglas IM>Blackpool GB
+Tangerine|2000|121|1|Lumen|Broadstairs GB>Ostend BE
+Alaska United East|1999|3751|1|GCI|Lynnwood US>Juneau US>Whittier US
+Quintillion Subsea|2017|1900|30|Quintillion|Nome US>Kotzebue US>Utqiagvik US>Prudhoe Bay US
+Polar Express|2026|12650|104|Morsviazsputnik|Teriberka RU>Dikson RU>Tiksi RU>Pevek RU>Anadyr RU>Petropavlovsk-Kamchatsky RU>Vladivostok RU
+Persona / EAUFON|2022|1700|1|KRG|Puvirnituq CA>Chisasibi CA
+Challenger Bermuda-1|2008|1448|1|One Communications|St. David's BM>Charlestown US
+Gemini Bermuda|2007|1287|1|Liberty Networks|Hamilton BM>Manasquan US
+Saint Pierre and Miquelon Cable|2018|200|1|SPM Telecom|Saint-Pierre PM>Fortune CA
+PC1 (Palau Cable 1)|2017|160|1|BSCC|Koror PW>Piti GU
+SEA Cable Exchange-1 (SEAX-1)|2018|250|24|SEAX|Mersing MY>Changi SG>Batam ID
