@@ -674,6 +674,7 @@ export class Sim {
   }
   private relOf(id: string, next: string[]) { return clamp(1 - this.cutServers(id, next) / Math.max(1, this.cutServers(id)), 0, 1) }
   private afterSwitch(prev: Prev, label: string) { this.undoStack = { label, prev, at: this.s.time }; this.invalidate(); this.recomputeOffs(); this.updateNet(); this.emit({ e: 'switched', label }) }
+  get canUndo() { return !!this.undoStack }
   /** Takes back the last switch as if it had not been pressed. */
   undo() {
     const u = this.undoStack; if (!u) return; this.undoStack = null
