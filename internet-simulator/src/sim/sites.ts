@@ -67,6 +67,8 @@ export class Sites {
 
   // ------------------------------------------------------------------ the current state
   private fresh() {
+    // the hours the game was closed are replayed at once: five-minute steps are enough for the charts
+    if (this.sim.replaying && Math.abs(Math.floor(this.sim.s.time / 60000) - this.minute) < 5) return
     const t = this.sim.s.time, l = this.troubles(), sig = l.map(x => `${x.id}${x.kind}${round3(x.k)}${x.ids && x.kind === 'off' ? round3(x.hit.reduce((a, h) => a + h[1], 0)) + ',' + x.ids.length : ''}${x.kind === 'load' ? x.hit[0][2].toFixed(2) : ''}${x.kind === 'jam' ? x.by!.reduce((a, b) => a + b[0] * 7 + b[1], 0).toFixed(1) : ''}`).join('|') + (l.some(x => x.by && x.kind === 'off') ? l.reduce((a, x) => a + (x.by?.reduce((p, b) => p + b[1], 0) ?? 0), 0).toFixed(2) : ''), minute = Math.round(t / 60000)
     // people come and go slowly: while nothing breaks, a fast world looks at them every five minutes
     if (sig === this.sig && Math.abs(minute - this.minute) < (this.sim.s.speed > 60 || this.sim.skip ? 5 : 1)) return

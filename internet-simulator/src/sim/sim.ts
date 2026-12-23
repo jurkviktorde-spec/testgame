@@ -484,18 +484,20 @@ export class Sim {
     s.savedAt = realNow; s.planId = `${s.seed.toString(36)}-${s.planEnd.toString(36)}-${s.nextId}`; return s.queue
   }
   protected dry(to: number, out: PlannedIncident[]) { this.run(to, { step: 3 * HOUR, out }) }
+  /** true while the time the game was closed is being replayed */
+  replaying = false
   /** Replays the time the game was closed at normal speed, with the buttons pressed in notifications. */
   resume(realNow: number, actions: NativeAction[]) {
     const s = this.s; if (!s.savedAt) return { from: s.time, items: [] as HistoryItem[], spawned: 0 }
     const from = s.time, shift = s.time - s.savedAt, target = Math.max(from, realNow + shift), mark = s.history.length ? s.history[s.history.length - 1].id : '', total = s.stats.total, span = target - from
     const a = actions.map(x => ({ id: x.id, act: x.act, at: Math.max(from, x.at + shift) })).filter(x => x.at <= target).sort((x, y) => x.at - y.at)
-    this.netStep = Math.max(HOUR, span / 24); this.netNext = this.recNext = 0; this.loadAt = 0
+    this.replaying = true; this.netStep = Math.max(HOUR, span / 24); this.netNext = this.recNext = 0; this.loadAt = 0
     // coarse at the beginning, then finer, so that the charts of the last hours and minutes have their usual detail
     const part = (to: number, step: number) => { const t = Math.max(from, to); if (t <= s.time) return; const now = a.filter(x => x.at >= s.time && x.at < t); this.flowEvery = this.recEvery = step; this.run(t, { step, actions: now, each: () => this.away() }) }
     part(target - 90 * MIN, clamp(span / 400, 5 * MIN, HOUR)); part(target - 10 * MIN, MIN); part(target, 10000)
     for (const x of a) if (x.at >= target) { if (x.act === 'by') this.detour(x.id); else this.fix(x.id) }
     const cut = s.history.findIndex(h => h.id === mark)
-    s.savedAt = 0; this.updateNet(); this.flow(); this.checkAchievements(); this.watched = s.time
+    this.replaying = false; s.savedAt = 0; this.updateNet(); this.flow(); this.checkAchievements(); this.watched = s.time
     return { from, items: s.history.slice(cut + 1), spawned: s.stats.total - total }
   }
 
