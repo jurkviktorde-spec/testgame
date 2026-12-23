@@ -68,7 +68,8 @@ export class Sites {
   // ------------------------------------------------------------------ the current state
   private fresh() {
     const t = this.sim.s.time, l = this.troubles(), sig = l.map(x => `${x.id}${x.kind}${round3(x.k)}${x.ids && x.kind === 'off' ? round3(x.hit.reduce((a, h) => a + h[1], 0)) + ',' + x.ids.length : ''}${x.kind === 'load' ? x.hit[0][2].toFixed(2) : ''}${x.kind === 'jam' ? x.by!.reduce((a, b) => a + b[0] * 7 + b[1], 0).toFixed(1) : ''}`).join('|') + (l.some(x => x.by && x.kind === 'off') ? l.reduce((a, x) => a + (x.by?.reduce((p, b) => p + b[1], 0) ?? 0), 0).toFixed(2) : ''), minute = Math.round(t / 60000)
-    if (sig === this.sig && minute === this.minute) return
+    // people come and go slowly: while nothing breaks, a fast world looks at them every five minutes
+    if (sig === this.sig && Math.abs(minute - this.minute) < (this.sim.s.speed > 60 || this.sim.skip ? 5 : 1)) return
     const same = sig === this.sig, m = this.model; this.minute = minute; this.sig = sig; this.list = l; if (!same) this.hp = m.health(l)
     this.states = APPS.map((_, i) => m.app(i, this.hp, t, undefined, same ? { keep: this.states[i] } : {}))
   }
@@ -115,7 +116,7 @@ export class Sites {
     const L = this.place(t.id), n = this.sim.w.node(t.id), nm = t.id.startsWith('p:') ? (COMMON.has(t.id.slice(2)) ? (s => s[0].toLowerCase() + s.slice(1))(PROVIDERS[t.id.slice(2)]) : PROVIDERS[t.id.slice(2)] ?? t.id) : t.id === 'cables' ? 'кабели' : t.id.startsWith('c:') ? this.sim.w.data.countries.find(c => 'c:' + c.cc === t.id)?.name ?? '' : this.sim.name(t.id)
     switch (t.kind) {
       case 'break': { const [a, f] = t.id.slice(2).split(':'), d = APPS[APP_IDX.get(a)!], x = f && FNS[d.kind].find(y => y.id === f)?.name; return t.k < 1 ? 'сайт чинят после поломки, которую вы устроили' : x ? `вы сломали функцию «${x}»` : 'вы сломали этот сайт' }
-      case 'off': { const up = (t.ids ?? []).some(id => this.sim.s.offs[id]?.up); return this.sim.s.nodes[t.id]?.maint ? `${L} идёт обслуживание` : up ? `${nm}: ещё не всё включилось после отключения` : t.ids && t.ids.length > 1 ? `вы выключили ${nm}` : n?.t === 'dns' ? `вы выключили сервер адресов ${nm}` : t.k < 1 && n ? `вы выключили часть серверов ${L}` : `вы выключили ${nm}` }
+      case 'off': { const up = (t.ids ?? []).some(id => this.sim.s.offs[id]?.up); return this.sim.s.nodes[t.id]?.maint ? `${L} идёт обслуживание` : up ? `${nm}: ещё не всё включилось после отключения` : t.ids && t.ids.length > 1 ? `вы выключили ${t.id.startsWith('p:') && t.ids.length < this.sim.w.nodes.filter(x => 'p:' + groupOf(x) === t.id).length ? `часть серверов: ${nm}` : nm}` : n?.t === 'dns' ? `вы выключили сервер адресов ${nm}` : t.k < 1 && n ? `вы выключили часть серверов ${L}` : `вы выключили ${nm}` }
       case 'load': return `перегружен дата-центр ${n?.name} (${n?.city})`.replace('дата-центр', n?.t === 'cloud' || n?.t === 'dc' ? 'дата-центр' : 'узел')
       case 'jam': return 'каналы связи на пути забиты'
       case 'anchor': return `оборван кабель ${nm}`; case 'quake': return `землетрясение порвало кабель ${nm}`

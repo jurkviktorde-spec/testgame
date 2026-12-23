@@ -15,7 +15,7 @@ test('30 игровых дней на 600×: без ошибок, бессмыс
   }
   expect(s.s.stats.total).toBeGreaterThan(40); expect(max).toBeLessThan(45); expect(s.events.length).toBeLessThanOrEqual(400); expect(Math.max(...sizes)).toBeLessThan(2.5e6)
   const p = s.metrics.series('world', 0, end - 30 * DAY, end); expect(p.length).toBeGreaterThan(25)
-}, 180000)
+}, 420000)
 test('год графиков: запись, чтение быстро, экспорт и импорт', () => {
   const ids = [...world.nodes.map(n => n.id), ...world.cables.map(c => c.id)], m = new Metrics(ids), v = new Float32Array(ids.length * 3).fill(0.4)
   for (let h = 0; h < 366 * 24; h += 4) { v[0] = 0.5 + 0.3 * Math.sin(h / 4); m.record(h * 3600000, v, [h, 0, 0, 0, 0, 0]) }

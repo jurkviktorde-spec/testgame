@@ -6,7 +6,7 @@ import { use } from '../app/store'
 import type { FnValue } from '../sim/apps'
 import { hash01 } from '../sim/rng'
 import type { Api } from '../worker/host'
-import { Btn, countryName, Head, Seg, useAsk } from './kit'
+import { Btn, countryName, Head, IconBtn, Seg, useAsk } from './kit'
 import { openTime, place, ST_TONE, StatusText } from './sites'
 
 /**
@@ -132,11 +132,11 @@ export function ProbeScreen({ id }: { id: string }) {
   const a = use(place, p => p.a), b = use(place, p => p.b), [mode, setMode] = useState<Mode>('now'), [run, again] = useState(0), l = useAsk(() => Promise.all([sim.probe(id, a), mode === 'two' ? sim.probe(id, b) : mode === 'then' ? sim.probe(id, a, true) : Promise.resolve(null)]), [id, a, b, mode], 1200)
   const p = l?.[0], q = l?.[1], ready = p && p.id === id && p.cc === a && (mode === 'now' ? !q : q && (mode === 'two' ? q.cc === b : q.cc === a)), pick = (slot: 'a' | 'b') => <button type="button" class="here-c" onClick={() => { feel('tap'); nav.open({ k: 'country', id, slot }) }}><MapPin size={18} /><b class="grow">{countryName(slot === 'a' ? a : b)}</b><ChevronRight size={18} class="chev" /></button>
   const key = useMemo(() => `${id}${a}${b}${mode}${run}`, [id, a, b, mode, run]); use(live, v => v.slow?.name)
-  return <><Head icon={MonitorSmartphone} title={p?.name ?? 'Открыть как пользователь'} sub="Как сайт открывается у обычного человека" /><div class="body">
+  return <><Head icon={MonitorSmartphone} title={p?.name ?? 'Открыть как пользователь'} sub="Как сайт открывается у обычного человека" tools={<IconBtn icon={RotateCw} label="Открыть заново" onClick={() => again(x => x + 1)} />} /><div class="body">
     <Seg label="Что показать" items={[['now', 'Сейчас'], ['two', 'Две страны'], ['then', 'До и сейчас']] as [Mode, string][]} v={mode} on={setMode} />
     <div class={`cc-row ${mode === 'two' ? 'two' : ''}`}>{pick('a')}{mode === 'two' && pick('b')}</div>
     {ready ? <><div class={`phones ${mode === 'now' ? '' : 'two'}`} key={key}>{mode === 'then' && q && <Phone p={q} tag="Обычный день" />}<Phone p={p} tag={mode === 'then' ? 'Сейчас' : p.country} />{mode === 'two' && q && <Phone p={q} tag={q.country} />}</div>
       {(mode === 'two' ? [p, q!] : [p]).map(x => <p class={`lead tone ${x.st === 9 ? '' : ST_TONE[x.st]}`} key={x.cc}>{x.text}</p>)}</> : <div class="skeleton tall" />}
     <p class="note">Это нарисованный макет внутри игры, а не настоящий сайт. Скорость и ошибки берутся из симуляции.</p>
-  </div><footer class="foot"><Btn icon={RotateCw} tone="main" class="big" onClick={() => again(x => x + 1)}>Открыть заново</Btn></footer></>
+  </div><footer class="foot up-only"><Btn icon={RotateCw} tone="main" class="big" onClick={() => again(x => x + 1)}>Открыть заново</Btn></footer></>
 }

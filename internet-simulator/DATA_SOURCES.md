@@ -50,3 +50,23 @@
 ## Проверка названий и координат
 - 22.12.2026 координаты всех городов игры сверены с Natural Earth 1:10m, источником, который для городов не использовался. По названию нашлись 500 из 681 города. У 498 расхождение не больше 25 км, медиана 1,3 км. Ещё два (Куинси в штате Вашингтон и Бриджпорт в Алабаме) стоят верно: у Natural Earth под этими именами другие города.
 - Сверка нашла ошибку: точки обмена в 12 городах стояли в городах-тёзках или были сдвинуты на 25–100 км (Даллас, Денвер, Миннеаполис, Ашберн, Санкт-Петербург, Киев, Копенгаген, Белград, Сидней, Лиссабон, Эдинбург, Майами). Исправлено.
+
+## Сайты и приложения (собрано 23.12.2026)
+Файл `src/data/apps.ts`. У сервисов с пометкой `est` точных открытых данных о серверах нет, места это правдоподобная оценка, и игра пишет об этом на экране сайта. Аудитория округлена.
+
+| Что | Источник |
+|---|---|
+| Snapchat, Reddit, Slack, Amazon, Roblox, Duolingo, PlayStation, Signal, Zoom, Clash Royale, Fortnite, Canva зависят от AWS us-east-1 | [сбой AWS 20.10.2025](https://www.aol.com/internet-down-aws-amazon-snapchat-fortnite-outage-today-095306388.html) |
+| Spotify, Discord, Snapchat на Google Cloud | [сбой Google Cloud 12.06.2025](https://techcrunch.com/2025/06/12/google-cloud-outage-brings-down-a-lot-of-the-internet/) |
+| X, ChatGPT, Uber, League of Legends, Canva, Claude за Cloudflare | [сбой Cloudflare 18.11.2025](https://www.pcworld.com/article/2976097/) |
+| BBC, GitHub, PayPal, Reddit, Spotify, Twitch, Vimeo, NYT раздаёт Fastly | [сбой Fastly, июнь 2021](https://securityaffairs.com/118732/) |
+| Outlook, Teams, Xbox, Minecraft на инфраструктуре Microsoft | [сбой Azure 29.10.2025](https://www.techrepublic.com/article/news-microsoft-azure-outage/) |
+| ChatGPT: Microsoft, Oracle, CoreWeave, Google Cloud, AWS, раздача Cloudflare | [OpenAI, список подрядчиков](https://openai.com/policies/sub-processor-list/) |
+| Zoom: AWS, Google Cloud, Oracle, Cloudflare | [Zoom, список подрядчиков](https://www.zoom.com/en/trust/subprocessors/) |
+| Telegram: Майами, Амстердам, Сингапур | [документация Pyrogram](https://docs.pyrogram.org/faq/what-are-the-ip-addresses-of-telegram-data-centers) |
+| Wikipedia: Ашберн, Кэрролтон, кэши в других городах | [Wikimedia servers](https://meta.wikimedia.org/wiki/Wikimedia_servers) |
+| Netflix: фильмы на своих серверах у провайдеров, управление в AWS | [Open Connect](https://en.wikipedia.org/wiki/Open_Connect) |
+| TikTok: Oracle в США, дата-центры в Европе | [Data Center Dynamics](https://www.datacenterdynamics.com/en/company/TikTok/) |
+| Аудитория YouTube, TikTok, Facebook, Instagram | [DataReportal](https://datareportal.com/social-media-users) |
+
+Время открытия, доля ошибок, жалобы, число людей онлайн и устойчивость сервисов посчитаны моделью игры, это не данные компаний.

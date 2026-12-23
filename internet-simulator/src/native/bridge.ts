@@ -44,7 +44,7 @@ export const bridge = {
   },
   async testNotify() { await plugin?.testNotify() },
   async background() { await plugin?.background() },
-  async info() { return plugin ? plugin.info() : { version: '1.0.0', model: 'браузер', android: '' } },
+  async info() { return plugin ? plugin.info() : { version: '1.1.0', model: 'браузер', android: '' } },
   async takeOpen() { return plugin ? (await plugin.takeOpen()).id : '' },
   onOpen(f: (id: string) => void) { void plugin?.addListener('open', e => f(e.id)) },
   onBack(f: () => void) { void plugin?.addListener('back', f) },
