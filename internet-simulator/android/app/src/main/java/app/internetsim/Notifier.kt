@@ -68,10 +68,10 @@ object Notifier {
     private fun update(c: Context, p: Plan, u: Show.Update, pr: List<Press>, now: Long) {
         val t = u.track; if (!u.loud && !active(c, u.noteId)) return; val e = p.course(t, pr)
         if (u.kind == Kind.STAGE) { working(c, p, u.noteId, listOf(t), pr, now); return }
-        val end = u.kind == Kind.END; val title = if (end) "🟢 Ремонт завершён: ${t.short}" else "🟢 Связь восстановлена в обход: ${t.short}"
-        val text = if (end) "Всё снова работает. Людей задело: ${Fmt.big(t.people)}, ремонт длился ${left(e.end - e.start)}" else (if (t.bk >= 0.6) "Почти все люди снова в сети." else "Запасных путей мало, интернет пока медленный.") + " Ремонт продолжается, осталось около ${left(e.end - now)}"
+        val end = u.kind == Kind.END; val title = if (end) "🟢 Ремонт завершён" else "🟢 Связь восстановлена в обход"
+        val text = "${t.short}. " + if (end) "Всё снова работает. Людей задело: ${Fmt.big(t.people)}, ремонт длился ${left(e.end - e.start)}" else (if (t.bk >= 0.6) "Почти все люди снова в сети." else "Запасных путей мало, интернет пока медленный.") + " Ремонт продолжается, осталось около ${left(e.end - now)}"
         post(c, u.noteId, base(c, p, listOf(t)).setContentTitle(title).setContentText(text).setColor(0xFF57D3C3.toInt()).setOnlyAlertOnce(!u.loud).setSilent(!u.loud).setStyle(NotificationCompat.BigTextStyle().bigText(text)).setLargeIcon(MapImage.draw(c, listOf(t), 0xFF57D3C3.toInt())).addAction(0, "Подробнее", open(c, t.id)))
-        Log.i(TAG, "${u.kind} ${u.noteId}: $title")
+        Log.i(TAG, "${u.kind} ${u.noteId}: $title | $text")
     }
     /** The notification after a button: what the crew is doing and when it will be ready. It can be swiped away. */
     fun working(c: Context, p: Plan, note: Int, l: List<Track>, pr: List<Press>, now: Long) {

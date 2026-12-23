@@ -32,12 +32,17 @@ export class Network {
   private hubs: number[] = []
   private demandSite: Float64Array
   private dist: Float64Array; private prev: Int32Array; private done: Uint8Array
+  // neighbours of every site in flat arrays, and the heap of the path search: this is the hottest loop of the game
+  private adjAt: Int32Array; private adjEdge: Int32Array; private adjTo: Int32Array; private heapAt: Int32Array; private heapV: Float64Array
   private landCap: Float32Array | null = null
   last: NetResult | null = null
   /** ordinary flows at eight moments of the day, for "usual at this hour" */ usual: Float32Array[] = []
   constructor(private w: World, private typical: Float64Array[]) {
     const S = w.sites.length
     this.demandSite = new Float64Array(S); this.dist = new Float64Array(S); this.prev = new Int32Array(S); this.done = new Uint8Array(S)
+    const { adj, edges } = this.w, at = (this.adjAt = new Int32Array(S + 1)); for (let s = 0; s < S; s++) at[s + 1] = at[s] + adj[s].length
+    this.adjEdge = new Int32Array(at[S]); this.adjTo = new Int32Array(at[S]); adj.forEach((l, s) => l.forEach((e, q) => { this.adjEdge[at[s] + q] = e; this.adjTo[at[s] + q] = edges[e].a === s ? edges[e].b : edges[e].a }))
+    this.heapAt = new Int32Array(at[S] + 2); this.heapV = new Float64Array(at[S] + 2)
     this.pickHubs(this.basePower()); this.calibrate()
   }
   capOf(e: number) { return this.landCap![e] }
@@ -71,18 +76,17 @@ export class Network {
     for (const f of this.usual) for (let i = 0; i < E; i++) this.landCap[i] = Math.max(this.landCap[i], f[i] * 1.8, this.w.edges[i].kind === 'sea' ? 5 : 0)
   }
   private dijkstra(src: number, cost: Float64Array) {
-    const { dist, prev, done } = this, { adj, edges } = this.w
-    dist.fill(Infinity); prev.fill(-1); done.fill(0); dist[src] = 0
-    const hi: number[] = [src], hv: number[] = [0], order: number[] = []
-    while (hi.length) {
-      const u = hi[0], li = hi.pop()!, lv = hv.pop()!
-      if (hi.length) { let p = 0; for (;;) { let c = 2 * p + 1; if (c >= hi.length) break; if (c + 1 < hi.length && hv[c + 1] < hv[c]) c++; if (hv[c] >= lv) break; hi[p] = hi[c]; hv[p] = hv[c]; p = c } hi[p] = li; hv[p] = lv }
+    const { dist, prev, done, adjAt, adjEdge, adjTo, heapAt: hi, heapV: hv } = this, order: number[] = []
+    dist.fill(Infinity); prev.fill(-1); done.fill(0); dist[src] = 0; hi[0] = src; hv[0] = 0
+    let len = 1
+    while (len) {
+      const u = hi[0], li = hi[--len], lv = hv[len]
+      if (len) { let p = 0; for (;;) { let c = 2 * p + 1; if (c >= len) break; if (c + 1 < len && hv[c + 1] < hv[c]) c++; if (hv[c] >= lv) break; hi[p] = hi[c]; hv[p] = hv[c]; p = c } hi[p] = li; hv[p] = lv }
       if (done[u]) continue
-      done[u] = 1; order.push(u)
-      for (const ei of adj[u]) {
-        const k = cost[ei]; if (k === Infinity) continue
-        const e = edges[ei], v = e.a === u ? e.b : e.a, d = dist[u] + k
-        if (d < dist[v]) { dist[v] = d; prev[v] = ei; let c = hi.length; hi.push(v); hv.push(d); while (c) { const q = (c - 1) >> 1; if (hv[q] <= d) break; hi[c] = hi[q]; hv[c] = hv[q]; c = q } hi[c] = v; hv[c] = d }
+      done[u] = 1; order.push(u); const du = dist[u]
+      for (let q = adjAt[u], z = adjAt[u + 1]; q < z; q++) {
+        const ei = adjEdge[q], d = du + cost[ei], v = adjTo[q]
+        if (d < dist[v]) { dist[v] = d; prev[v] = ei; let c = len++; while (c) { const h = (c - 1) >> 1; if (hv[h] <= d) break; hi[c] = hi[h]; hv[c] = hv[h]; c = h } hi[c] = v; hv[c] = d }
       }
     }
     return order
