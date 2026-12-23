@@ -95,6 +95,8 @@ export class Sites {
     const key = `${i.id}:${i.at}:${i.target}`, have = this.hits.get(key); if (have) return have
     const l = this.hitsOf(this.model.health([this.ofIncident(i, 1)]), i.at); if (this.hits.size > 600) this.hits.clear(); this.hits.set(key, l); return l
   }
+  /** Sites that an attack hits at this very moment: its harm grows step by step. */
+  hitNow(i: Incident): Hit[] { const k = this.sim.loss(i); return k > 0.002 ? this.hitsOf(this.model.health([this.ofIncident(i, k)]), this.sim.s.time) : [] }
   /** Whether a site works again as soon as the traffic goes around the breakage, long before the repair ends. */
   backByDetour(i: Incident, app: number): boolean { const x = this.model.app(app, this.model.health([this.ofIncident(i, 1 - i.bk)]), i.at); return !x.world && !x.st.some(s => s === 2 || s === 3) }
   shares(l: Hit[]): [number, number][] { return l.filter(x => x.e > 0.003).map(x => [x.i, round3(x.e)]) }
@@ -182,6 +184,8 @@ const dist = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) 
 export const whereOf = (x: { n: number; where: string }) => x.where || `в ${x.n} ${plural(x.n, 'стране', 'странах', 'странах')}`
 /** The place to name beside a state: empty when the trouble is spread over the world. */
 export const placeOf = (x: Hit) => (x.world && (x.world !== x.worst || x.n > 30) ? '' : ' ' + whereOf(x))
+/** An attack that has just been noticed has not broken these sites yet. */
+export const threatLine = (l: Hit[], max = 3) => (!l.length ? '' : l.length > APPS.length * 0.7 ? 'Под угрозой почти все сайты' : `Под угрозой: ${l.slice(0, max).map(x => x.name).join(', ')}${l.length > max ? ` и ещё ${l.length - max}` : ''}`)
 /** "Не работают: Outlook, Teams": one line about the most noticeable sites, the same everywhere. */
 export function hitLine(l: Hit[], max = 3): string {
   if (!l.length) return ''

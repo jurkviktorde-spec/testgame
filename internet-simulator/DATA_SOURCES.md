@@ -12,6 +12,7 @@
 | Земля днём и ночью, рельеф, облака | NASA Blue Marble и Black Marble (копии из npm `three-globe`) | общественное достояние |
 | Доля людей с интернетом | данные МСЭ по [списку в Википедии](https://en.wikipedia.org/wiki/List_of_countries_by_number_of_Internet_users) | CC BY-SA 4.0 |
 | Население | Natural Earth, приведено к 8,15 млрд человек | общественное достояние, **оценка** |
+| Часовые пояса городов | [база tz](https://www.iana.org/time-zones), файл zone.tab | общественное достояние |
 | Русские названия стран | npm `i18n-iso-countries` | MIT |
 
 ## Сеть

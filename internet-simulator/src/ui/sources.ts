@@ -13,6 +13,7 @@ export const SOURCES: { what: string; from: string; lic: string }[] = [
   { what: 'Население и доля людей с интернетом', from: 'МСЭ (ITU), Википедия', lic: 'CC BY-SA 4.0' },
   { what: 'Мировой трафик', from: 'МСЭ (ITU) Facts and Figures 2026, DE-CIX, AMS-IX', lic: 'открытые факты' },
   { what: 'Сроки ремонта кабелей', from: 'МСЭ (ITU), TeleGeography, TechCentral, Gulf News', lic: 'открытые факты' },
+  { what: 'Часовые пояса городов', from: 'IANA, база tz', lic: 'общественное достояние' },
   { what: 'Русские названия стран', from: 'i18n-iso-countries', lic: 'MIT' },
   { what: 'Шрифты Golos Text и Sofia Sans', from: 'Paratype, Lettersoup', lic: 'SIL OFL 1.1' },
   { what: 'Значки', from: 'Lucide', lic: 'ISC' },

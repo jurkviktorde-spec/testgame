@@ -14,7 +14,7 @@ import type { Frequency, GameState, Incident, IncidentKind, Answer, Article, Att
 import { ATK, canAct, courseOf, DEFENCE_NAME, GROUPS, GUARD, stageAt, STAGES, threat, valueAt } from '../sim/attacks'
 import { shift, TEST } from '../app/time'
 import { CLOSED, COMPLAIN } from '../sim/apps'
-import { hitLine } from '../sim/sites'
+import { hitLine, threatLine } from '../sim/sites'
 import { getMetrics, putMetrics } from './db'
 
 const world = data as unknown as WorldData
@@ -185,7 +185,7 @@ export const api = {
     return { id: 'a:' + APPS[i].id, name: APPS[i].name, kind: APPS[i].kind, cc, country: world.countries[c].name, st, err: st === 9 ? 1 : x.err[c], ms: x.ms[c], usual: m.usualMs(i, c), fns: st === 9 ? [] : S.functions(i, c, before), text: before ? 'Так сайт открывается в обычный день, без поломок.' : S.explain(i, c, k[0]), dns: k[0]?.id.startsWith('p:dns') || k[0]?.kind === 'dns' }
   },
   /** Sites hit by an incident: what it did at first and how they feel now. */
-  siteHits(inc: string) { const i = sim.s.incidents.find(x => x.id === inc); if (!i) return null; const l = sim.sites.ofIncidentHits(i), now = sim.sites.now(); return { line: hitLine(l), list: l.map(h => ({ id: 'a:' + h.id, name: h.name, world: h.world, worst: h.worst, n: h.n, where: h.where, now: now[h.i].world, bad: now[h.i].bad })) } },
+  siteHits(inc: string) { const i = sim.s.incidents.find(x => x.id === inc); if (!i) return null; const real = i.atk ? sim.sites.hitNow(i) : [], soon = !!i.atk && !real.length, l = real.length ? real : sim.sites.ofIncidentHits(i), now = sim.sites.now(); return { soon, line: soon ? threatLine(l) : hitLine(l), list: l.map(h => ({ id: 'a:' + h.id, name: h.name, world: h.world, worst: h.worst, n: h.n, where: h.where, now: now[h.i].world, bad: now[h.i].bad })) } },
   siteFnList(id: string) { return fnsOf(APPS[siteIdx(id)]).map(f => ({ id: f.id, name: f.name })) },
   world(o: { freq?: Frequency; atk?: Frequency; load?: number; events?: boolean; name?: string; intro?: boolean }) { if (o.freq) sim.setFreq(o.freq); if (o.atk) sim.setAtkFreq(o.atk); if (o.load) { sim.s.load = o.load; sim.invalidate(); sim.updateNet() } if (o.events !== undefined) { sim.s.worldEvents = o.events; sim.invalidate() } if (o.name) sim.s.name = o.name; if (o.intro !== undefined) sim.s.intro = o.intro },
   buildDc(name: string, city: string, cc: string, lat: number, lon: number, srv: number) { return sim.buildDc(name, city, cc, lat, lon, srv) },
