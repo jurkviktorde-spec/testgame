@@ -856,12 +856,12 @@ export class Sim {
   // ------------------------------------------------------------------ goals
   private checkAchievements() { if (!this.s.sandbox && !this.s.scenario?.done) return; for (const a of ACHIEVEMENTS) if (!this.s.ach[a.id] && a.check(this)) { this.s.ach[a.id] = this.s.time; this.emit({ e: 'ach', id: a.id }) } }
   startScenario(id: string) {
-    const d = SCENARIOS.find(x => x.id === id)!; this.s.scenario = { id, step: 0, from: this.s.time, left: d.limit * HOUR, score: 0, peak: 0, fixed: 0, goal: 0 }
+    const d = SCENARIOS.find(x => x.id === id)!; this.s.scenario = { id, step: 0, from: this.s.time, left: d.limit * MIN, score: 0, peak: 0, fixed: 0, goal: 0 }
     this.s.nextAt = this.s.nextAtk = Infinity; d.setup(this); this.updateNet(); this.recount()
   }
   private tickScenario() {
     const r = this.s.scenario!, d = SCENARIOS.find(x => x.id === r.id)!, passed = this.s.time - r.from
-    r.left = d.limit * HOUR - passed; r.peak = Math.max(r.peak, this.totalOffline)
+    r.left = d.limit * MIN - passed; r.peak = Math.max(r.peak, this.totalOffline)
     while (d.script[r.step] && d.script[r.step].at * MIN <= passed) d.script[r.step++].run(this)
     r.goal = clamp(d.progress(this, r), 0, 1)
     const pending = r.step < d.script.length

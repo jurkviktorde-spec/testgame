@@ -111,7 +111,7 @@ export const dutyAct = (i: Pick<Incident, 'kind'>): Defence => { const x = ATK[i
 export function courseOf(i: Pick<Incident, 'kind' | 'r' | 'at' | 'atk'>): Course {
   const a = i.atk!, key = `${i.at}|${JSON.stringify(a.acts)}`, have = known.get(a); if (have?.key === key) return have.c
   const def = ATK[i.kind as AttackKind], T0 = i.at, T1 = a.d[0], T2 = T1 + a.d[1], T3 = T2 + a.d[2], T4 = T3 + a.d[3], full = T3 + Math.min(a.d[3] * 0.3, 60 * MIN), rest = T4 + 10 * MIN
-  const done = (Object.keys(a.acts) as Defence[]).map(k => ({ k, at: a.acts[k]! - T0, ms: actMs(i, k), e: def.acts[k]! })).filter(x => x.e).sort((x, y) => x.at - y.at)
+  const done = (Object.keys(a.acts) as Defence[]).map(k => ({ k, at: a.acts[k]! - T0, ms: actMs(i, k) * (a.rush ?? 1), e: def.acts[k]! })).filter(x => x.e).sort((x, y) => x.at - y.at)
   // the attack's own course runs slower after some answers
   const slow = done.filter(x => x.e.e === 'slow').map(x => ({ at: x.at + x.ms, k: x.e.k! })), own = (t: number) => { let v = 0, p = 0, rate = 1; for (const s of slow) { const x = Math.max(s.at, p); if (t <= x) break; v += (x - p) * rate; p = x; rate /= s.k } return v + (t - p) * rate }
   const real = (o: number) => { let v = 0, p = 0, rate = 1; for (const s of slow) { const x = Math.max(s.at, p), n = v + (x - p) * rate; if (o <= n) break; v = n; p = x; rate /= s.k } return p + (o - v) / rate }
@@ -120,7 +120,7 @@ export function courseOf(i: Pick<Incident, 'kind' | 'r' | 'at' | 'atk'>): Course
   let out = Math.min(r4, ...stops); const early = heal ? heal.at + heal.ms : Infinity
   const hurtBefore = (t: number) => a.rec > 0 && Math.min(t, freeze) >= r3 // files are already locked, settings already broken
   if (heal) out = Math.min(out, hurtBefore(heal.at) ? heal.at : Math.min(early, Math.max(heal.at, hurtBefore(early) ? r3 : early)))
-  const broken = hurtBefore(out), begin = broken ? (heal && heal.at <= out ? out : heal ? Math.max(out, heal.at) : out + 45 * MIN) : 0, begun = heal && broken ? Math.min(begin, Math.max(out, heal.at)) : begin
+  const broken = hurtBefore(out), begin = broken ? (heal && heal.at <= out ? out : heal ? Math.max(out, heal.at) : out + 45 * MIN * (a.rush ?? 1)) : 0, begun = heal && broken ? Math.min(begin, Math.max(out, heal.at)) : begin
   const inf = a.inf.map(x => { const t = real(x.t); return t < Math.min(out, freeze) ? T0 + t : Infinity }), many = 1 + inf.filter(x => x < Infinity).length * 0.06
   const recMs = broken ? a.rec * many * (cut ? 0.7 : 1) * (foundAt < Infinity ? 0.85 : 1) : 0, quick = quickMs(a), end = Math.round(broken ? begun + recMs : Math.min(out + quick, Math.max(out + MIN, r4 === out ? real(rest) : Infinity)))
   const base = (o: number) => { const l = (x0: number, y0: number, x1: number, y1: number) => y0 + ((y1 - y0) * (o - x0)) / Math.max(1, x1 - x0); return o <= 0 ? 0 : o < T1 ? l(0, 0, T1, 0.015) : o < T2 ? l(T1, 0.015, T2, 0.13) : o < T3 ? l(T2, 0.13, T3, 0.5) : o < full ? l(T3, 0.5, full, 1) : 1 }

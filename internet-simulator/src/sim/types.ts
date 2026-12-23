@@ -34,6 +34,7 @@ export interface CrewRoute { kind: 'ship' | 'crew'; from: string; p: number[] /*
 /** An attack by an invented group. Its whole course follows from these fields and from the moments when buttons were pressed, see attacks.ts. */
 export interface Atk {
   group: number; d: [number, number, number, number] /* ms: suspicious activity, break-in, spreading, damage */; duty: number
+  rush?: number /* in scenarios the crews are already on duty: answers and repairs take this share of the usual time */
   inf: { id: string; t: number /* ms of the attack's own course */ }[]; guard: Partial<Record<Guard, boolean>>
   acts: Partial<Record<Defence, number>>; rec: number /* ms to repair the damage */; mal: number /* hostile requests at the height, share of capacity */; loot: number /* records that can be stolen */
 }

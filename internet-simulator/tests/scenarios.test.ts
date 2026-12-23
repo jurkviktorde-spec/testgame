@@ -1,19 +1,20 @@
 import { describe, expect, test } from 'vitest'
 import { ACHIEVEMENTS } from '../src/sim/achievements'
 import { SCENARIOS } from '../src/sim/scenarios'
-import { H, M, play, sim } from './helpers'
+import { M, sim } from './helpers'
 
+const CITIES: [number, number][] = [[6.5, 3.4], [-1.3, 36.8], [30, 31.2], [-26.2, 28], [33.6, -7.6], [5.6, -0.2], [9, 38.7], [36.8, 10.2]]
 describe('сценарии и достижения', () => {
-  test('их достаточно', () => { expect(SCENARIOS.length).toBeGreaterThanOrEqual(12); expect(new Set(ACHIEVEMENTS.map(a => a.id)).size).toBe(ACHIEVEMENTS.length) })
-  test.each(SCENARIOS.map(x => [x.id, x] as const))('сценарий %s проходится и проигрывается без действий', (_, d) => {
-    const start = Date.UTC(2026, 5, 12, d.hour), a = sim(5, start, false); a.startScenario(d.id)
-    for (let i = 0; i < 2500 && !a.s.scenario!.done; i++) {
-      for (const x of a.s.incidents) if (a.s.time - x.at > 2 * M) { a.fix(x.id); a.detour(x.id) }
-      if (d.id === 'island' && i === 5) a.buildSats('Помощь')
-      if (d.id === 'africa') { if (i === 5) { a.buildDc('A', 'Лагос', 'NG', 6.5, 3.4, 1000); a.buildDc('B', 'Найроби', 'KE', -1.3, 36.8, 1000); a.buildCable('C', { s: 1 }, { s: 5 }, [0, 0, 100, 100], 900) } if (i > 5 && !a.skip && a.s.jobs[0]) a.startSkip('job', a.s.jobs[0].id) }
-      a.tick(200)
+  test('их достаточно, каждый укладывается в 5–20 минут', () => { expect(SCENARIOS.length).toBeGreaterThanOrEqual(12); for (const d of SCENARIOS) { expect(d.limit).toBeGreaterThanOrEqual(5); expect(d.limit).toBeLessThanOrEqual(20); expect(d.script.every(x => x.at < d.limit - 5 || d.id === 'final')).toBe(true) } expect(new Set(ACHIEVEMENTS.map(a => a.id)).size).toBe(ACHIEVEMENTS.length) })
+  test.each(SCENARIOS.flatMap(x => [4, 18].map(h => [x.id, h, x] as const)))('сценарий %s в %i:00 проходится за минуты и проигрывается без действий', (_, h, d) => {
+    const start = Date.UTC(2026, 5, 12, h), a = sim(5, start, false); a.startScenario(d.id); let n = 0
+    while (!a.s.scenario!.done && a.s.time - start < 25 * M) {
+      for (const x of a.s.incidents) if (a.s.time - x.at > 25000) { if (!x.start) { if (x.kind === 'ransom') a.defend(x.id, 'isolate'); else a.fix(x.id) } if (!x.by && !x.atk) a.detour(x.id) } // человек замечает и нажимает за полминуты
+      const t = a.s.time - start; if (d.id === 'island') { if (n === 0 && t > M) { a.buildSats('Помощь'); n++ } if (n === 1 && t > 2 * M) { a.place({ preset: 'sites', size: 1, lat: -21.13, lon: -175.2 }); n++ } }
+      if (d.id === 'africa' && n < 8 && t > (n + 1) * 25000) { const [lat, lon] = CITIES[n++]; a.place({ preset: 'sites', size: 2, lat, lon }) }
+      a.tick(2000)
     }
-    expect(a.s.scenario!.done, `${a.s.scenario!.goal}`).toBe('win'); expect(a.s.scenario!.stars).toBeGreaterThanOrEqual(2)
-    const b = sim(5, start, false); b.startScenario(d.id); play(b, d.limit * H + M, 600, d.limit > 100 ? 1e6 : 200); expect(b.s.scenario!.done).toBe('lose')
+    const r = a.s.scenario!; expect(r.done, `${r.goal} ${a.s.incidents.map(i => i.kind)}`).toBe('win'); expect(r.stars).toBeGreaterThanOrEqual(2); if (d.id !== 'final') expect(a.s.time - start).toBeLessThan((d.limit - 1) * M)
+    const b = sim(5, start, false); b.startScenario(d.id); while (!b.s.scenario!.done && b.s.time - start < 25 * M) b.tick(10000); expect(b.s.scenario!.done).toBe('lose')
   })
 })
