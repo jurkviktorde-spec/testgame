@@ -12,10 +12,13 @@ export function activity(localHour: number, dow: number): number {
   return v
 }
 
+/** Month and day of a moment as one number: 1225 is 25 December. Asked for every country, so the last days are remembered. */
+const dates = new Map<number, number>()
+function dateOf(t: number): number { const n = Math.floor(t / DAY); let k = dates.get(n); if (k === undefined) { const d = new Date(t); if (dates.size > 50) dates.clear(); dates.set(n, (k = (d.getUTCMonth() + 1) * 100 + d.getUTCDate())) } return k }
 /** Weekends and the holidays that change traffic almost everywhere. */
 export function restDay(c: Country, t: number): boolean {
   const l = t + (c.tz[0]?.[0] ?? 0) * 3600000, w = (Math.floor(l / DAY) + 4) % 7; if (w === 0 || w === 6) return true
-  const d = new Date(l), k = (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); return k === 101 || (c.cont !== 'AS' && (k === 1225 || k === 1226)) || (c.cont === 'EU' && k === 501)
+  const k = dateOf(l); return k === 101 || (c.cont !== 'AS' && (k === 1225 || k === 1226)) || (c.cont === 'EU' && k === 501)
 }
 export interface WorldEvent { day: number; name: string; cont: string; from: number; to: number; mul: number }
 const EVENTS: [string, string][] = [
@@ -41,7 +44,6 @@ export function onlineDemand(c: Country, t: number, ev: WorldEvent | null = curr
   let a = 0
   for (const [off, w] of c.tz) { const l = t + off * 3600000; a += w * activity((l % DAY) / 3600000, (Math.floor(l / DAY) + 4) % 7) }
   if (ev && ev.cont === c.cont) a *= 1 + (ev.mul - 1) * Math.sin((Math.PI * (t - ev.from)) / (ev.to - ev.from))
-  const d = new Date(t)
-  if (d.getUTCMonth() === 11 && d.getUTCDate() === 31) a *= 1.06
+  if (dateOf(t) === 1231) a *= 1.06
   return c.pop * (c.share / 100) * a
 }

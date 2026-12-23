@@ -3,7 +3,7 @@ import { KINDS } from '../src/sim/kinds'
 import { forecast, repairEnd } from '../src/sim/repair'
 import { isWater } from '../src/sim/searoute'
 import type { IncidentKind } from '../src/sim/types'
-import { cable, D, H, M, play, quiet, sim, T0 } from './helpers'
+import { cable, D, H, M, play, quiet, sim, T0, until } from './helpers'
 
 const kinds = Object.keys(KINDS).filter(k => k !== 'off' && k !== 'overload') as IncidentKind[]
 describe('реальное время ремонта', () => {
@@ -29,12 +29,12 @@ describe('реальное время ремонта', () => {
     let why = 0; for (let k = 0; k < 40; k++) { const s = quiet(k), i = s.trigger(k % 2 ? 'anchor' : 'update')!; s.fix(i.id); const end = repairEnd(i); let last = Infinity; for (let f = 0; f < 1; f += 0.01) { const q = forecast(i, i.start + (end - i.start) * f)!; if (q.why) why++; expect(q.left).toBeGreaterThan(0); expect(q.progress).toBeGreaterThanOrEqual(0); expect(q.progress).toBeLessThanOrEqual(1); last = q.left } expect(last).toBeLessThan((end - i.start) * 0.08) } expect(why).toBeGreaterThan(50)
   })
   test('дополнительная бригада ускоряет работу, но не дорогу', () => { const s = quiet(), i = s.trigger('anchor', 'cable:marea')!; s.fix(i.id); const a = repairEnd(i), sail = i.stages.find(x => x.id === 'sail')!.ms; s.moreCrews(i.id); s.moreCrews(i.id); s.moreCrews(i.id); expect(i.crews).toBe(3); expect(repairEnd(i)).toBeLessThanOrEqual(a); expect(repairEnd(i) - i.start).toBeGreaterThanOrEqual(7 * D * 0.99); expect(i.stages.find(x => x.id === 'sail')!.ms).toBe(sail) })
-  test('перемотка не теряет новые сбои и ничего не ломает', () => {
-    const s = sim(4), i = s.trigger('anchor', 'cable:marea')!; s.fix(i.id); const before = s.s.stats.total, t = s.s.time; s.startSkip('inc', i.id); let n = 0; while (s.skip && n++ < 1000) s.tick(100)
+  test('пока идёт длинный ремонт, мир живёт дальше', () => {
+    const s = sim(4), i = s.trigger('anchor', 'cable:marea')!; s.fix(i.id); const before = s.s.stats.total, t = s.s.time; expect(until(s, () => !s.s.incidents.includes(i), 30 * D, 20 * M)).toBe(true)
     const days = (s.s.time - t) / D; expect(days).toBeGreaterThan(6); expect(s.s.stats.total - before).toBeGreaterThan(days * 2); expect(s.s.stats.total).toBe(s.s.history.length + s.s.incidents.length); expect(s.s.history.some(h => h.id === i.id)).toBe(true); expect(Number.isFinite(s.online)).toBe(true)
   })
   test('стройка: дата-центр 1–3 года, кабель 2–4 года, спутники', () => {
     const s = quiet(); s.buildDc('Мой ЦОД', 'Осло', 'NO', 59.9, 10.7, 50000); s.buildCable('Мой', { s: 1 }, { s: 5 }, [0, 0, 100, 100], 900); s.buildSats('Звезда'); const y = (k: string) => { const j = s.s.jobs.find(x => x.kind === k)!; return (j.end - j.at) / (365 * D) }
-    expect(y('dc')).toBeGreaterThanOrEqual(1); expect(y('dc')).toBeLessThanOrEqual(3); expect(y('cable')).toBeGreaterThanOrEqual(2); expect(y('cable')).toBeLessThanOrEqual(4); let n = 0; for (const k of ['sats', 'dc', 'cable']) { const j = s.s.jobs.find(x => x.kind === k); if (!j) continue; s.startSkip('job', j.id); while (s.skip && n++ < 3000) s.tick(100) } expect(s.s.jobs.length).toBe(0); expect(s.s.stats.built).toBe(3); expect(s.w.nodes.some(q => q.name === 'Мой ЦОД')).toBe(true); expect(n).toBeLessThan(900)
+    expect(y('dc')).toBeGreaterThanOrEqual(1); expect(y('dc')).toBeLessThanOrEqual(3); expect(y('cable')).toBeGreaterThanOrEqual(2); expect(y('cable')).toBeLessThanOrEqual(4); s.resume(T0 + 4.1 * 365 * D, []); expect(s.s.jobs.length).toBe(0); expect(s.s.stats.built).toBe(3); expect(s.w.nodes.some(q => q.name === 'Мой ЦОД')).toBe(true)
   })
 })

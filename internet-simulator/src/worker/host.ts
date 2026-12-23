@@ -10,7 +10,9 @@ import { HOUR } from '../sim/repair'
 import { buildNotes } from '../sim/notify'
 import type { NotifySettings } from '../sim/settings'
 import { newGame, Sim, type SimEvent } from '../sim/sim'
-import type { Frequency, GameState, Incident, IncidentKind, Job, ManualOff, NativeAction, NewsItem, Rule, WorldData } from '../sim/types'
+import type { Frequency, GameState, Incident, IncidentKind, Answer, Article, AttackKind, Defence, Guard, Job, ManualOff, NativeAction, Post, Rule, WorldData } from '../sim/types'
+import { ATK, canAct, courseOf, DEFENCE_NAME, GROUPS, GUARD, stageAt, STAGES, threat, valueAt } from '../sim/attacks'
+import { shift, TEST } from '../app/time'
 import { CLOSED, COMPLAIN } from '../sim/apps'
 import { hitLine } from '../sim/sites'
 import { getMetrics, putMetrics } from './db'
@@ -18,24 +20,24 @@ import { getMetrics, putMetrics } from './db'
 const world = data as unknown as WorldData
 /** Fast picture of the world, sent several times a second. Typed arrays follow the order of world.nodes and of all cable sections. */
 export interface Snap {
-  time: number; speed: number; online: number; demand: number; offline: number; offlineDev: number; devices: number; serversDown: number; servers: number; trust: number; traffic: number; load: number; latency: number
+  time: number; online: number; demand: number; offline: number; offlineDev: number; devices: number; serversDown: number; servers: number; trust: number; traffic: number; load: number; latency: number
   nodeLoad: Float32Array; nodeState: Uint8Array /* 0 ok, 1 incident, 2 off by hand, 3 starting, 4 maintenance */
   segLoad: Float32Array; segDown: Uint8Array /* 1 cut, 2 off by hand */
   users: Float32Array; off: Float32Array; latencyBy: Float32Array; loadBy: Float32Array
   apps: Uint8Array /* state of every site in the world: 0 fine, 1 slow, 2 partly down, 3 down */
-  skip: { kind: string; id: string; from: number; end: number; fresh: number } | null; nextNote: number
+  mood: number
   scenario: GameState['scenario']; events: SimEvent[]
   /** present only when something in them changed */ slow?: Slow
 }
-export interface Slow { incidents: Incident[]; jobs: Job[]; offs: Record<string, ManualOff>; news: NewsItem[]; fav: string[]; rules: Rule[]; freq: Frequency; mul: number; worldEvents: boolean; ach: Record<string, number>; custom: GameState['custom']; name: string; sandbox: boolean; intro: boolean; canUndo: boolean; bells: string[]; breaks: NonNullable<GameState['breaks']> }
-export interface Away { from: number; to: number; items: GameState['history']; spawned: number }
+export interface Slow { incidents: Incident[]; jobs: Job[]; offs: Record<string, ManualOff>; press: Article[]; feed: Post[]; atkFreq: Frequency; vows: string[]; rev: number; fav: string[]; rules: Rule[]; freq: Frequency; mul: number; worldEvents: boolean; ach: Record<string, number>; custom: GameState['custom']; name: string; sandbox: boolean; intro: boolean; canUndo: boolean; bells: string[]; breaks: NonNullable<GameState['breaks']> }
+export interface Away { from: number; to: number; items: GameState['history']; spawned: number; press: Article[]; mine: { n: number; up: number; trouble: number }; lost: number }
 
 const openSeries = (id: string, from: number, to: number) => { const e = new Map(sim.metrics.series(id, 0, from, to).map(p => [p.t, p.v])); return sim.metrics.series(id, 1, from, to).filter(p => (e.get(p.t) ?? 0) <= CLOSED) }
 
 let sim: Sim, key = '', saveMetricsAt = 0, sig = '', evs: SimEvent[] = []
 const uptimeCache = { at: -1, map: new Map<string, number>() }
 
-function slowSig() { const s = sim.s; return [s.incidents.map(i => `${i.id}${i.start}${i.by}${i.crews}${i.stage}${i.method}${i.log.length}`), s.jobs.map(j => j.id), Object.keys(s.offs).map(k => k + (s.offs[k].up?.b ?? '') + s.offs[k].w), s.news.at(-1)?.id, s.fav, JSON.stringify(s.rules), s.freq, s.load, s.worldEvents, Object.keys(s.ach).length, s.custom.nodes.length, s.custom.cables.length, s.custom.sats.length, s.name, s.intro, sim.canUndo, s.bells, Object.entries(s.breaks ?? {}).map(([k, b]) => k + (b.up?.b ?? ''))].join('|') }
+function slowSig() { const s = sim.s; return [s.incidents.map(i => `${i.id}${i.start}${i.by}${i.crews}${i.stage}${i.method}${i.log.length}`), s.jobs.map(j => j.id), Object.keys(s.offs).map(k => k + (s.offs[k].up?.b ?? '') + s.offs[k].w), s.talk?.press.at(-1)?.id, s.talk?.feed.at(-1)?.id, s.talk?.vows.length, s.atkFreq, s.rev, s.incidents.map(i => (i.atk ? Object.keys(i.atk.acts).length : 0)), s.fav, JSON.stringify(s.rules), s.freq, s.load, s.worldEvents, Object.keys(s.ach).length, s.custom.nodes.length, s.custom.cables.length, s.custom.sats.length, s.name, s.intro, sim.canUndo, s.bells, Object.entries(s.breaks ?? {}).map(([k, b]) => k + (b.up?.b ?? ''))].join('|') }
 export function snap(force = false): Snap {
   const s = sim.s, w = sim.w, r = sim.net.last!, N = w.nodes.length, nodeState = new Uint8Array(N), E = w.edges.length, segLoad: number[] = [], segDown: number[] = []
   for (const id in s.offs) { const o = s.offs[id], k = w.nodeIdx.get(id); if (k !== undefined) nodeState[k] = o.up ? 3 : o.w === 1 ? 2 : 0; else if (id.startsWith('c:')) w.nodes.forEach((n, i) => { if ('c:' + n.cc === id && n.t !== 'sat') nodeState[i] = o.up ? 3 : 2 }) }
@@ -44,15 +46,17 @@ export function snap(force = false): Snap {
   for (let e = 0; e < E && w.edges[e].cable >= 0; e++) { const ed = w.edges[e], c = w.cables[ed.cable], off = s.offs[c.id]; segLoad.push(Math.min(1.2, r.load[e])); segDown.push(off ? (off.up ? 3 : 2) : sim.edgeCut(e) ? 1 : 0) }
   const C = world.countries, users = new Float32Array(C.length), off = new Float32Array(C.length); C.forEach((c, i) => { users[i] = (sim.demand[i] - sim.offline[i]) / Math.max(1, (c.pop * c.share) / 100); off[i] = sim.offline[i] / Math.max(1, sim.demand[i]) })
   let lat = 0; for (let i = 0; i < C.length; i++) lat += r.latency[i] * sim.demand[i]
-  const now = slowSig(), slow: Slow | undefined = force || now !== sig ? { incidents: s.incidents, jobs: s.jobs, offs: s.offs, news: s.news, fav: s.fav, rules: s.rules, freq: s.freq, mul: s.load, worldEvents: s.worldEvents, ach: s.ach, custom: s.custom, name: s.name, sandbox: s.sandbox, intro: s.intro, canUndo: sim.canUndo, bells: s.bells ?? [], breaks: s.breaks ?? {} } : undefined
+  const now = slowSig(), slow: Slow | undefined = force || now !== sig ? { incidents: s.incidents, jobs: s.jobs, offs: s.offs, press: s.talk?.press ?? [], feed: s.talk?.feed ?? [], atkFreq: s.atkFreq ?? 'real', vows: s.talk?.vows.map(v => v.inc) ?? [], rev: s.rev ?? 0, fav: s.fav, rules: s.rules, freq: s.freq, mul: s.load, worldEvents: s.worldEvents, ach: s.ach, custom: s.custom, name: s.name, sandbox: s.sandbox, intro: s.intro, canUndo: sim.canUndo, bells: s.bells ?? [], breaks: s.breaks ?? {} } : undefined
   sig = now; const events = evs.concat(sim.drain()); evs = []
-  return { time: s.time, speed: s.speed, online: sim.online, demand: sim.totalDemand, offline: sim.totalOffline, offlineDev: sim.totalOfflineDev, devices: sim.devicesOnline(), serversDown: sim.serversDown, servers: w.totalServers, trust: s.trust, traffic: sim.worldTraffic(), load: sim.worldLoad(), latency: lat / Math.max(1, sim.totalDemand), nodeLoad: sim.load.cpu.slice(), nodeState, segLoad: Float32Array.from(segLoad), segDown: Uint8Array.from(segDown), users, off, latencyBy: r.latency.slice(), loadBy: Float32Array.from(C, (_, i) => Math.min(1, sim.load.countryLoad(i))), skip: sim.skip ? { kind: sim.skip.kind, id: sim.skip.id, from: sim.skip.from, end: sim.skipEnd(), fresh: s.stats.total - sim.skip.seen } : null, apps: Uint8Array.from(sim.sites.now(), a => a.world), nextNote: s.queue[0]?.at ?? s.nextAt, scenario: s.scenario, events, slow }
+  return { time: s.time, mood: sim.voice?.worldMood() ?? 74, online: sim.online, demand: sim.totalDemand, offline: sim.totalOffline, offlineDev: sim.totalOfflineDev, devices: sim.devicesOnline(), serversDown: sim.serversDown, servers: w.totalServers, trust: s.trust, traffic: sim.worldTraffic(), load: sim.worldLoad(), latency: lat / Math.max(1, sim.totalDemand), nodeLoad: sim.load.cpu.slice(), nodeState, segLoad: Float32Array.from(segLoad), segDown: Uint8Array.from(segDown), users, off, latencyBy: r.latency.slice(), loadBy: Float32Array.from(C, (_, i) => Math.min(1, sim.load.countryLoad(i))), apps: Uint8Array.from(sim.sites.now(), a => a.world), scenario: s.scenario, events, slow }
 }
 export function tick(real: number) { sim.tick(real) }
+/** How far the world is behind the clock of the device, ms. */
+export const behind = (wall: number) => wall - sim.s.time
 export const running = () => !!sim && !paused
 let paused = true
 
-const nameOf = (id: string) => id === 'world' ? 'Весь мир' : id.startsWith('c:') ? world.countries.find(c => 'c:' + c.cc === id)?.name ?? id : id.startsWith('p:') ? PROVIDERS[id.slice(2)] ?? id : id.startsWith('s:') ? SERVICES.find(v => 's:' + v.id === id)?.name ?? id : id.startsWith('a:') ? APPS[siteIdx(id)]?.name ?? id : sim.name(id)
+const nameOf = (id: string): string => id === 'world' ? 'Весь мир' : id.startsWith('c:') ? world.countries.find(c => 'c:' + c.cc === id)?.name ?? id : id.startsWith('p:') ? PROVIDERS[id.slice(2)] ?? id : id.startsWith('s:') ? SERVICES.find(v => 's:' + v.id === id)?.name ?? id : id.startsWith('a:') ? APPS[siteIdx(id)]?.name ?? id : id.startsWith('m:') ? nameOf(id.slice(2)) : sim.name(id)
 const siteIdx = (id: string) => APP_IDX.get(id.startsWith('a:') ? id.slice(2) : id) ?? -1
 /** What the load of an object is on an ordinary day at time `t`. */
 function usualAt(id: string, t: number): number {
@@ -84,30 +88,64 @@ function usualPeak(id: string, until: number): number {
 const peak = (id: string) => { let m = sim.s.stats.since > sim.s.time - DAY ? usualPeak(id, sim.s.stats.since) : 0; for (const p of sim.metrics.series(id, id === 'world' ? 4 : 0, sim.s.time - DAY, sim.s.time)) m = Math.max(m, p.v); return Math.max(m, live(id).load) }
 function allUptime() { if (Math.abs(sim.s.time - uptimeCache.at) > 60000 * 5 || uptimeCache.at < 0) { uptimeCache.at = sim.s.time; uptimeCache.map = sim.journal.allObjects() } return uptimeCache.map }
 
+/** What happened while the game was closed. */
+function away(r: ReturnType<Sim['resume']>): Away {
+  const s = sim.s, own = sim.mine(), days = s.stats.days
+  return { from: r.from, to: s.time, items: r.items, spawned: r.spawned, press: (s.talk?.press ?? []).filter(a => a.t > r.from).slice(-40), mine: { n: own.length, up: own.filter(m => m.on && !m.inc).length, trouble: own.filter(m => m.inc).length }, lost: days.filter(d => d.d >= Math.floor(r.from / DAY)).reduce((a, d) => a + d.lost, 0) }
+}
 /** Everything the interface can ask for or order. */
 export const api = {
-  async start(o: { slot: string; state: string | null; now: number; actions: NativeAction[]; name: string; scenario?: string; away?: boolean }): Promise<Away | null> {
+  async start(o: { slot: string; state: string | null; now: number; skew?: number; actions: NativeAction[]; name: string; scenario?: string; away?: boolean }): Promise<Away | null> {
     let st: GameState | null = null; try { st = o.state ? JSON.parse(o.state) : null } catch { st = null }
-    const fresh = !st; key = o.slot; st ??= newGame((o.now % 2147483647) | 0, o.scenario ? scenarioStart(o.scenario, o.now) : o.now, o.name, !o.scenario)
+    const fresh = !st; key = o.slot; st ??= newGame((o.now % 2147483647) | 0, o.now, o.name, !o.scenario); if (fresh) st.skew = o.skew ?? 0
     let m: Metrics | null = null; if (!fresh) { const d = (await getMetrics(key)) as ReturnType<Metrics['export']> | undefined; if (d?.v === 2) try { m = Metrics.import(d) } catch { m = null } }
     sim = new Sim(world, st); if (m) { for (const id of sim.entityIds()) m.addId(id); sim.metrics = m } uptimeCache.at = -1; sig = ''; evs = []; saveMetricsAt = Date.now()
-    sim.flow(); sim.updateNet(); let away: Away | null = null
+    sim.flow(); sim.updateNet(); let gone: Away | null = null
     if (o.scenario) sim.startScenario(o.scenario)
-    else if (sim.s.savedAt) { const r = sim.resume(o.now, o.actions); sim.events = []; away = { from: r.from, to: sim.s.time, items: r.items, spawned: r.spawned } }
-    sim.record(); paused = false; return away
+    else if (sim.s.savedAt) { const r = sim.resume(o.now, o.actions, o.skew); sim.events = []; gone = away(r) }
+    sim.record(); paused = false; return gone
   },
   /** The game goes to the background: choose the future, return what has to be stored. */
   save(o: { now: number; set: NotifySettings; pause: boolean }): { state: string; plan: string } {
-    const s = sim.s; if (o.pause) { paused = true; if (sim.skip) sim.stopSkip() }
+    const s = sim.s; if (o.pause) { paused = true }
     if (!s.sandbox) return { state: '', plan: '' }
     const planned = sim.plan(o.now), plan = JSON.stringify(buildNotes(sim, planned, o.set, o.now)), state = JSON.stringify(s)
     if (!o.pause) s.savedAt = 0
     if (o.pause || Date.now() - saveMetricsAt > 150000) { saveMetricsAt = Date.now(); void putMetrics(key, sim.metrics.export()) }
     return { state, plan }
   },
-  back(o: { now: number; actions: NativeAction[] }): Away | null { paused = false; if (!sim.s.savedAt) return null; const r = sim.resume(o.now, o.actions); sim.events = []; return { from: r.from, to: sim.s.time, items: r.items, spawned: r.spawned } },
-  speed(v: number) { sim.s.speed = v; if (sim.skip) sim.stopSkip() },
-  skip(kind: 'inc' | 'job' | 'boot' | 'next' | 'by', id = '') { sim.startSkip(kind, id) }, stopSkip() { sim.stopSkip() },
+  /** The game is visible again, or the clock of the device has jumped: catch up with it. */
+  back(o: { now: number; skew: number; actions: NativeAction[] }): Away | null { paused = false; const long = Math.abs(o.now - sim.s.time) > 90000 || o.skew !== (sim.s.skew ?? 0) || !!sim.s.savedAt; if (!long) return null; const r = sim.resume(o.now, o.actions, o.skew); sim.events = sim.events.filter(e => e.e === 'scenario'); return away(r) },
+  /** Moves the clock of a test build. In a release build this does nothing. */
+  testClock(wall: number, mono: number) { if (TEST) { shift.wall += wall; shift.mono += mono } },
+  // ---- attacks
+  defend(id: string, a: Defence) { return sim.defend(id, a) }, protect(ids: string[], g: Guard) { return sim.protect(ids, g) },
+  /** A training attack on anything: a country, a company, a site or one object. */
+  attack(kind: AttackKind, target: string) { const id = sim.victim(target); if (!id) return ''; return sim.trigger(kind, id)?.id ?? '' },
+  victim(target: string) { const id = sim.victim(target); return id ? { id, name: sim.name(id), busy: !!sim.incidentAt(id) } : null },
+  guards(id: string) { const ids = id.startsWith('p:') || id.startsWith('c:') ? sim.groupIds(id).filter(x => sim.w.node(x)) : [id], d = (g: Guard) => ids.filter(x => sim.ns(x).def?.[g]).length; return { n: ids.length, near: sim.shielded(id), list: (Object.keys(GUARD) as Guard[]).map(g => ({ id: g, name: GUARD[g].name, text: GUARD[g].text, on: d(g), job: sim.s.jobs.find(j => j.kind === 'guard' && ids.includes(j.target) && j.data.key === g)?.end ?? 0 })) } },
+  /** Everything the attack screen shows. */
+  atk(id: string) {
+    const i = sim.s.incidents.find(x => x.id === id); if (!i?.atk) return null; const c = courseOf(i), t = sim.s.time, k = stageAt(c, t), def = ATK[i.kind as AttackKind], found = t >= c.found, to = Math.max(t, i.at + 60000)
+    return { stage: k, stages: STAGES.map((name, q) => ({ name, at: c.stage.find(x => x[1] === q)?.[0] ?? 0, text: q < 4 ? def.texts[q] : c.heal ? 'Возвращаем испорченное' : 'Чужих выгнали, всё приходит в норму' })).map(x => ({ ...x, at: x.at && x.at <= t ? x.at : 0 })), next: c.stage.find(x => x[0] > t && x[1] < 4)?.[0] ?? 0, threat: threat(i.impact.people), harm: valueAt(c, c.harm, t), mal: valueAt(c, c.mal, t), loot: Math.round(valueAt(c, c.loot, t)), lootMax: i.atk.loot, group: found ? GROUPS[i.atk.group] : '', tracing: !!i.atk.acts.trace && !found ? c.found : 0, over: t >= c.over, overAt: i.start ? c.over : 0, end: i.start ? c.end : 0, heal: c.heal,
+      infected: i.atk.inf.map((x, q) => ({ id: x.id, name: sim.name(x.id), on: c.hits[q] <= t && t < c.clean })).filter((_, q) => c.hits[q] <= t), curve: sim.atkCurve(i, to), from: i.at, to,
+      acts: (Object.keys(DEFENCE_NAME) as Defence[]).filter(a => def.acts[a]).map(a => ({ id: a, name: DEFENCE_NAME[a], hint: def.acts[a]!.hint, at: i.atk!.acts[a] ?? 0, no: canAct(i, a, t) })), guard: (Object.keys(GUARD) as Guard[]).filter(g => i.atk!.guard[g]).map(g => GUARD[g].name) }
+  },
+  /** Hostile requests at an object, as a share of its capacity. They are drawn apart from the ordinary load. */
+  hostile(id: string, span: number, end = 0) { const to = end || sim.s.time, from = to - span, out: { t: number; v: number }[] = []; for (const h of [...sim.s.history, ...sim.s.incidents]) if (h.atk && h.target === id) { const c = courseOf({ kind: h.kind, at: h.at, atk: h.atk, r: h.r ?? 0 }); if (c.t[c.t.length - 1] < from || h.at > to) continue; const a = Math.max(from, h.at), b = Math.min(to, c.over + 120000); for (let k = 0; k <= 60; k++) { const t = a + ((b - a) * k) / 60; out.push({ t, v: valueAt(c, c.mal, t) * 0.75 }) } } return out.sort((a, b) => a.t - b.t) },
+  /** Attacks for the globe: where the stream goes, what is infected, what is protected. */
+  battle() {
+    const t = sim.s.time, at = (id: string) => { const n = sim.w.node(id)!; return [n.lat, n.lon] as const }
+    return { attacks: sim.s.incidents.filter(i => i.atk).map(i => { const c = courseOf(i); return { id: i.id, target: i.target, lat: i.lat, lon: i.lon, mal: valueAt(c, c.mal, t), harm: valueAt(c, c.harm, t), over: t >= c.over, shield: !!i.atk!.acts.shield, cut: !!i.atk!.acts.isolate, r: i.r, inf: i.atk!.inf.flatMap((x, q) => (c.hits[q] <= t && t < c.clean ? [{ id: x.id, p: at(x.id) }] : [])) } }), shields: [...sim.s.custom.nodes.filter(n => n.mine?.preset === 'guard' && sim.isOn(n.id)).map(n => [n.lat, n.lon]), ...Object.keys(sim.s.nodes).filter(id => sim.s.nodes[id].def?.filter && sim.w.node(id)).slice(0, 300).map(id => [...at(id)])] }
+  },
+  // ---- small objects of the player
+  place(o: Parameters<Sim['place']>[0]) { return sim.place(o) }, alter(id: string, o: Parameters<Sim['alter']>[1]) { sim.alter(id, o) }, mine() { return sim.mine() }, nearby(id: string) { return sim.nearby(id) },
+  // ---- news and people
+  answer(id: string, a: Answer) { return sim.voice!.answer(id, a) }, answers(id: string) { return sim.voice!.answers(id) }, topics() { return sim.voice!.topics() },
+  feelings(kind: 'c' | 'a') { const q = sim.s.talk!; return (kind === 'c' ? world.countries.map((c, i) => ({ id: 'c:' + c.cc, name: c.name, mood: q.mood[i], trust: q.trust[i], w: sim.demand[i] })) : APPS.map((a, i) => ({ id: 'a:' + a.id, name: a.name, mood: q.moodA[i], trust: q.trustA[i], w: a.mau }))).sort((a, b) => a.mood - b.mood || b.w - a.w) },
+  feeling(id: string) { const q = sim.s.talk!, i = id.startsWith('c:') ? world.countries.findIndex(c => 'c:' + c.cc === id) : siteIdx(id); return id === 'world' ? { mood: sim.voice!.worldMood(), trust: sim.s.trust } : id.startsWith('c:') ? { mood: q.mood[i], trust: q.trust[i] } : { mood: q.moodA[i], trust: q.trustA[i] } },
+  moodSeries(id: string, span: number, end = 0) { const to = end || sim.s.time, from = Math.max(to - span, sim.s.stats.since), key = 'm:' + id; return { from: to - span, to, since: sim.s.stats.since, lines: [{ id: 'mood', name: 'Настроение', p: sim.metrics.series(key, 0, from, to).map(p => ({ t: p.t, v: p.v * 100 })) }, { id: 'trust', name: 'Доверие', p: sim.metrics.series(key, 1, from, to) }] } },
+  label(id: string) { return nameOf(id) },
   fix(id: string, method?: string) { sim.fix(id, method) }, fixAll() { return sim.fixAll() }, crews(id: string) { sim.moreCrews(id) }, bypass(target: string) { sim.bypass(target) },
   repair(id: string) { sim.repair(id) }, restart(id: string) { sim.restart(id) }, level(id: string, k: 'boost' | 'shield' | 'cool') { sim.level(id, k) },
   adjust(id: string, k: Parameters<Sim['adjust']>[1], d: number) { sim.adjust(id, k, d) }, software(id: string, d: 1 | -1) { sim.software(id, d) }, maintain(id: string) { sim.maintain(id) }, bulk(a: Parameters<Sim['bulk']>[0], f: string) { sim.bulk(a, f) },
@@ -149,7 +187,7 @@ export const api = {
   /** Sites hit by an incident: what it did at first and how they feel now. */
   siteHits(inc: string) { const i = sim.s.incidents.find(x => x.id === inc); if (!i) return null; const l = sim.sites.ofIncidentHits(i), now = sim.sites.now(); return { line: hitLine(l), list: l.map(h => ({ id: 'a:' + h.id, name: h.name, world: h.world, worst: h.worst, n: h.n, where: h.where, now: now[h.i].world, bad: now[h.i].bad })) } },
   siteFnList(id: string) { return fnsOf(APPS[siteIdx(id)]).map(f => ({ id: f.id, name: f.name })) },
-  world(o: { freq?: Frequency; load?: number; events?: boolean; name?: string; intro?: boolean }) { if (o.freq) sim.setFreq(o.freq); if (o.load) { sim.s.load = o.load; sim.invalidate(); sim.updateNet() } if (o.events !== undefined) { sim.s.worldEvents = o.events; sim.invalidate() } if (o.name) sim.s.name = o.name; if (o.intro !== undefined) sim.s.intro = o.intro },
+  world(o: { freq?: Frequency; atk?: Frequency; load?: number; events?: boolean; name?: string; intro?: boolean }) { if (o.freq) sim.setFreq(o.freq); if (o.atk) sim.setAtkFreq(o.atk); if (o.load) { sim.s.load = o.load; sim.invalidate(); sim.updateNet() } if (o.events !== undefined) { sim.s.worldEvents = o.events; sim.invalidate() } if (o.name) sim.s.name = o.name; if (o.intro !== undefined) sim.s.intro = o.intro },
   buildDc(name: string, city: string, cc: string, lat: number, lon: number, srv: number) { return sim.buildDc(name, city, cc, lat, lon, srv) },
   buildCable(name: string, a: string, b: string, p: number[], km: number) { const s = (id: string) => ({ id, s: sim.w.node(id)!.s }); return sim.buildCable(name, s(a), s(b), p, km) }, buildSats(name: string) { return sim.buildSats(name) },
   /** The card of a node, cable, country, provider or service. */
@@ -184,6 +222,3 @@ export const api = {
 }
 export type Api = typeof api
 export type SiteMetric = 'ms' | 'err' | 'users' | 'hurt' | 'complain'
-function scenarioStart(id: string, now: number) { const d = new Date(now); void id; const h = HOUR_OF[id] ?? 12; return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), h) }
-import { SCENARIOS } from '../sim/scenarios'
-const HOUR_OF: Record<string, number> = Object.fromEntries(SCENARIOS.map(s => [s.id, s.hour]))

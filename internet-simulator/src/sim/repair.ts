@@ -1,3 +1,4 @@
+import { courseOf, valueAt } from './attacks'
 import { km } from './geo'
 import { KINDS, type Method } from './kinds'
 import { hash01 } from './rng'
@@ -70,15 +71,16 @@ export function bypassPlan(i: Pick<Incident, 'kind' | 'id' | 'r'>, impact: Impac
 }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const ramp = (t: number, a: number, b: number) => (t <= a ? 0 : t >= b ? 1 : (t - a) / (b - a))
-export const repairEnd = (i: Incident) => (i.start ? i.start + i.stages.reduce((s, x) => s + x.ms, 0) : 0)
+export const repairEnd = (i: Incident) => (i.atk ? courseOf(i).end : i.start ? i.start + i.stages.reduce((s, x) => s + x.ms, 0) : 0)
 const onStart = (i: Incident) => repairEnd(i) - i.stages[i.stages.length - 1].ms
 /** Share of the hit people who are still without service. People and the hardware recover separately. */
-export function lossAt(i: Incident, t: number): number { return (i.by ? 1 - i.bk * ramp(t, i.by + Math.round(i.byMs * 0.35), i.by + i.byMs) : 1) * (i.start ? 1 - ramp(t, onStart(i), repairEnd(i)) : 1) }
+export function lossAt(i: Incident, t: number): number { if (i.atk) { const c = courseOf(i); return valueAt(c, c.harm, t) } return (i.by ? 1 - i.bk * ramp(t, i.by + Math.round(i.byMs * 0.35), i.by + i.byMs) : 1) * (i.start ? 1 - ramp(t, onStart(i), repairEnd(i)) : 1) }
 /** Share of the broken hardware that is still down; a bypass does not bring servers back. */
-export function hwAt(i: Incident, t: number): number { return i.start ? 1 - ramp(t, onStart(i), repairEnd(i)) : 1 }
+export function hwAt(i: Incident, t: number): number { if (i.atk) { const c = courseOf(i); return valueAt(c, c.hw, t) } return i.start ? 1 - ramp(t, onStart(i), repairEnd(i)) : 1 }
 /** Every moment when the incident changes its behaviour, in order. The simulation stops exactly at these points. */
 export function nextMoment(i: Incident, t: number): number {
   let n = Infinity; const see = (x: number) => { if (x > t && x < n) n = x }
+  if (i.atk) { const c = courseOf(i); c.t.forEach(see); c.hits.forEach(see); see(c.found); see(c.clean); if (!i.start) see(i.at + i.duty); return n }
   if (i.start) { let x = i.start; for (const s of i.stages) see((x += s.ms)) } else see(i.at + i.duty)
   if (i.by) { see(i.by + Math.round(i.byMs * 0.35)); see(i.by + i.byMs) } else see(i.at + i.dutyBy)
   return n
@@ -86,6 +88,7 @@ export function nextMoment(i: Incident, t: number): number {
 export interface Forecast { stage: number; name: string; frac: number; left: number; passed: number; progress: number; why?: string; late: number }
 /** What the repair card shows: current stage, time passed and the crew's own estimate, which changes when a stage runs late. */
 export function forecast(i: Incident, t: number): Forecast | null {
+  if (i.atk) { const c = courseOf(i), all = c.end - i.at, k = Math.max(0, c.stage.filter(x => t >= x[0]).length - 1); return i.start ? { stage: k, name: t < c.over ? 'Отбиваем атаку' : 'Восстанавливаем работу', frac: 0, left: Math.max(0, c.end - t), passed: t - i.at, progress: Math.min(1, (t - i.at) / Math.max(1, all)), late: 0 } : null }
   if (!i.start) return null
   let x = i.start, k = 0; while (k < i.stages.length - 1 && t >= x + i.stages[k].ms) x += i.stages[k++].ms
   const s = i.stages[k], inside = t - x, known = !!s.why && inside > Math.min(s.est * 0.5, 3 * HOUR), cur = Math.max(s.ms * 0.02, (known ? s.ms : Math.max(s.est, inside * 1.02)) - inside)

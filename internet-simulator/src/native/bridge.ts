@@ -1,4 +1,6 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { monoNow, wallNow } from '../app/time'
+import { readClock, type Anchor, type Moment } from '../sim/clock'
 import type { NativeAction } from '../sim/types'
 
 /** Everything the game needs from Android. In a browser the same calls work with localStorage, so the game can be tested there. */
@@ -9,6 +11,7 @@ interface SimNative {
   commit(o: { key: string; state: string; plan: string; done: string }): Promise<void>
   remove(o: { key: string }): Promise<void>
   takeActions(): Promise<{ items: string }>
+  clock(): Promise<Moment>
   notifyState(): Promise<{ granted: boolean; asked: boolean; exact: boolean }>
   requestNotify(): Promise<{ granted: boolean }>
   openNotifySettings(): Promise<void>
@@ -33,6 +36,8 @@ export const bridge = {
   async commit(key: string, state: string, plan: string, done: NativeAction[]) { if (plugin) await plugin.commit({ key, state, plan, done: JSON.stringify(done) }); else { ls.set(key, state); ls.set('plan', plan); if (done.length) ls.set('actions', '[]') } },
   async remove(key: string) { if (plugin) await plugin.remove({ key }); else try { localStorage.removeItem(P + key) } catch { /* nothing to remove */ } },
   async takeActions(): Promise<NativeAction[]> { try { return JSON.parse(plugin ? (await plugin.takeActions()).items : ls.get('actions') ?? '[]') } catch { return [] } },
+  /** The time of the device and by how much it was turned by hand. */
+  async clock(): Promise<Moment> { if (plugin) return plugin.clock(); let a: Anchor | null = null; try { a = JSON.parse(ls.get('clock') ?? 'null') } catch { /* a broken entry means a new start */ } a = readClock(a, wallNow(), monoNow(), Math.round(performance.timeOrigin)); ls.set('clock', JSON.stringify(a)); return { now: a.wall, skew: a.skew } },
   async notifyState() { return plugin ? plugin.notifyState() : { granted: 'Notification' in window && Notification.permission === 'granted', asked: false, exact: true } },
   async requestNotify(): Promise<boolean> { if (plugin) return (await plugin.requestNotify()).granted; return false },
   async openNotifySettings() { await plugin?.openNotifySettings() },
@@ -44,7 +49,7 @@ export const bridge = {
   },
   async testNotify() { await plugin?.testNotify() },
   async background() { await plugin?.background() },
-  async info() { return plugin ? plugin.info() : { version: '1.1.1', model: 'браузер', android: '' } },
+  async info() { return plugin ? plugin.info() : { version: '1.2.0', model: 'браузер', android: '' } },
   async takeOpen() { return plugin ? (await plugin.takeOpen()).id : '' },
   onOpen(f: (id: string) => void) { void plugin?.addListener('open', e => f(e.id)) },
   onBack(f: () => void) { void plugin?.addListener('back', f) },

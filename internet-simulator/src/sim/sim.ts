@@ -5,10 +5,13 @@ import { KINDS, LONG, type Method } from './kinds'
 import { CACHE, HOURS, LoadModel, localHour, MBPS_PER_USER, type NodeInput } from './load'
 import { groupOf, inCountry, inCountryCap, SW } from './names'
 import { Network, UP, type NetInput, type NetResult } from './net'
-import { COMPLAINTS, NICKS, SMALLTALK, THANKS } from './people'
+import { Voice } from './talk'
+import { GUARD_K, GUARD_KM, MINE_MAX, PRESETS, room, SIZES, spot } from './mine'
 import { bypassPlan, HOUR, hwAt, lossAt, MIN, nextMoment, repairEnd, repairStages } from './repair'
 import { hash01, nextRand } from './rng'
 import { DAY, inService, Journal, SERVICES } from './journal'
+import { shiftWorld } from './clock'
+import { ATK, ATTACKS, canAct, courseOf, DEFENCE_NAME, GROUPS, GUARD, isAttack, makeAtk, stageAt, STAGES, valueAt } from './attacks'
 import { CH, Metrics } from './metrics'
 import { AppModel, APPS } from './apps'
 import { Sites } from './sites'
@@ -16,17 +19,19 @@ import { fnsOf } from '../data/apps'
 import { ACHIEVEMENTS } from './achievements'
 import { CONSTELLATIONS } from './sats'
 import { SCENARIOS } from './scenarios'
-import type { CableState, Cont, Frequency, GameState, HistoryItem, Impact, Incident, IncidentKind, Job, ManualOff, NativeAction, NetNode, NewsItem, NodeState, PlannedIncident, Rule, Stage, WorldData } from './types'
+import type { AttackKind, CableState, Cont, Defence, Frequency, Guard, GameState, HistoryItem, Preset, Impact, Incident, IncidentKind, Job, ManualOff, NativeAction, NetNode, NodeState, PlannedIncident, Rule, Stage, WorldData } from './types'
 import { World } from './world'
 
 export { DAY, SERVICES } from './journal'
-/** Average pause between random incidents in hours of game time. */
-export const FREQ: Record<Frequency, number> = { off: Infinity, rare: 16, real: 5, often: 1.7, chaos: 0.33 }
+/** Average pause between random incidents, hours. Most of them are small, see `choose`. */
+export const FREQ: Record<Frequency, number> = { off: Infinity, rare: 20, real: 3.2, often: 0.9, chaos: 0.15 }
+/** The same for attacks. */
+export const ATK_FREQ: Record<Frequency, number> = { off: Infinity, rare: 80, real: 15, often: 3.5, chaos: 0.6 }
 export const PLAN_DAYS = 14
 const PLAN_MAX = 250
 
 export type SimEvent =
-  | { e: 'spawn'; inc: Incident } | { e: 'fixing'; id: string } | { e: 'stage'; id: string; text: string } | { e: 'back'; id: string; people: number } | { e: 'warn'; id: string; text: string } | { e: 'job'; id: string; text: string } | { e: 'arrived'; id: string } | { e: 'resolved'; item: HistoryItem } | { e: 'ach'; id: string }
+  | { e: 'spawn'; inc: Incident } | { e: 'fixing'; id: string } | { e: 'stage'; id: string; text: string } | { e: 'back'; id: string; people: number } | { e: 'warn'; id: string; text: string } | { e: 'job'; id: string; text: string } | { e: 'resolved'; item: HistoryItem } | { e: 'ach'; id: string }
   | { e: 'toast'; text: string; tone?: 'ok' | 'info' | 'bad' } | { e: 'scenario'; result: 'win' | 'lose' } | { e: 'built'; id: string } | { e: 'switched'; label: string }
 
 const NODE0: NodeState = { on: true, boost: 0, cool: 0, shield: 0, redun: 1, wear: 0, sw: 0, swPrev: -1, staff: 0, gens: 2, maint: false, racks: 0, links: 0, prio: 0, bypass: false }
@@ -34,10 +39,10 @@ const CABLE0: CableState = { on: true, boost: 0, shield: 0, prio: 0, bypass: fal
 
 export function newGame(seed: number, time: number, name: string, sandbox = true): GameState {
   return {
-    v: 1, seed, rng: seed | 0, time, speed: 1, name, nodes: {}, cables: {}, custom: { nodes: [], cables: [], sites: [], land: [], sats: [] },
-    incidents: [], jobs: [], offs: {}, journal: [], old: {}, load: 1, worldEvents: true, history: [], queue: [], nextId: 1, freq: sandbox ? 'real' : 'off', nextAt: sandbox ? time + 4000 : Infinity, planEnd: 0, trust: 82,
+    v: 1, seed, rng: seed | 0, time, name, nodes: {}, cables: {}, custom: { nodes: [], cables: [], sites: [], land: [], sats: [] },
+    incidents: [], jobs: [], offs: {}, journal: [], old: {}, load: 1, worldEvents: true, history: [], queue: [], nextId: 1, freq: sandbox ? 'real' : 'off', nextAt: sandbox ? time + 4000 : Infinity, nextAtk: sandbox ? time + 5 * HOUR : Infinity, planEnd: 0, skew: 0, trust: 82,
     stats: { since: time, total: 0, fixed: 0, auto: 0, stars3: 0, servedMin: 0, demandMin: 0, lastBad: time, bestGap: 0, biggest: null, byKind: {}, rep: {}, days: [], spent: 0, earned: 0, built: 0, fastest: 0, regained: 0, maxOnline: 0 },
-    news: [], rules: [
+    rules: [
       { id: 'r1', on: false, metric: 'load', op: '>', value: 85, action: 'reroute', hits: 0 },
       { id: 'r2', on: false, metric: 'temp', op: '>', value: 34, action: 'cool', hits: 0 },
       { id: 'r3', on: false, metric: 'incident', op: '>', value: 5, action: 'repair', hits: 0 },
@@ -55,8 +60,8 @@ export class Sim {
   load: LoadModel; private hot = new Map<string, { since: number; warned: number }>(); private watched = 0
   totalDemand = 0; totalOffline = 0; totalOfflineDev = 0; serversDown = 0
   private dirty = true; private netAt = 0; edgeDown!: Uint8Array
-  private ruleClock = 0; private chatClock = 0; private lastPrune = 0; private loadAt = 0
-  private talk = { rng: 7 }; private say() { return nextRand(this.talk) }
+  /** The news and the people. A plan of the future has none. */ readonly voice: Voice | null
+  private ruleClock = 0; private lastPrune = 0; private loadAt = 0
   /** rolling samples for the live charts: online share, traffic, latency */
   samples: { t: number; online: number; offline: number; tbps: number; lat: number; load: number }[] = []; private sampleClock = 0
 
@@ -65,10 +70,10 @@ export class Sim {
     this.w = share ? share.w : new World(data, state.custom); this.load = share ? share.load : new LoadModel(this.w); this.net = share ? share.net : this.newNet()
     this.journal = new Journal(state, this.w); this.metrics = share ? share.metrics : new Metrics(this.entityIds());
     this.demand = new Float64Array(data.countries.length); this.offline = new Float64Array(data.countries.length); this.retry = new Float64Array(data.countries.length)
-    this.sites = new Sites(this, share ? share.sites.model : new AppModel(this.w)); this.recomputeOffs()
+    this.sites = new Sites(this, share ? share.sites.model : new AppModel(this.w)); this.voice = share ? null : new Voice(this); this.recomputeOffs()
   }
   private newNet() { const day = Date.UTC(2026, 2, 11); return new Network(this.w, HOURS.map(h => this.load.normalAll(day + h * HOUR).traffic.map(v => v * MBPS_PER_USER * 1e-6 * (1 - CACHE)))) }
-  entityIds() { return [...new Set(this.w.nodes.map(n => 'p:' + groupOf(n))), ...this.w.nodes.map(n => n.id), ...this.w.cables.map(c => c.id), ...this.data.countries.map(c => 'c:' + c.cc), ...SERVICES.map(v => 's:' + v.id), ...APPS.map(a => 'a:' + a.id), ...APPS.map(a => 'h:' + a.id)] }
+  entityIds() { return [...new Set(this.w.nodes.map(n => 'p:' + groupOf(n))), ...this.w.nodes.map(n => n.id), ...this.w.cables.map(c => c.id), ...this.data.countries.map(c => 'c:' + c.cc), ...SERVICES.map(v => 's:' + v.id), ...APPS.map(a => 'a:' + a.id), ...APPS.map(a => 'h:' + a.id), 'm:world', ...this.data.countries.map(c => 'm:c:' + c.cc), ...APPS.map(a => 'm:a:' + a.id)] }
   // ------------------------------------------------------------------ helpers
   private base = new Map<string, NodeState>()
   private rand() { return nextRand(this.s) }
@@ -84,9 +89,6 @@ export class Sim {
   setCable(id: string, p: Partial<CableState>) { this.s.cables[id] = { ...this.s.cables[id], ...p }; this.dirty = true }
   name(id: string) { return this.w.cable(id)?.name ?? this.w.node(id)?.name ?? id }
   incidentAt(target: string) { return this.s.incidents.find(i => i.target === target) }
-  addNews(kind: NewsItem['kind'], text: string, who?: string, inc?: string, t = this.s.time) {
-    this.s.news.push({ id: this.s.nextId++, t, kind, text, who, inc }); if (this.s.news.length > 90) this.s.news.splice(0, this.s.news.length - 90)
-  }
   /** Share of the hit people who are still without service, 0..1. */
   loss(i: Incident) { return lossAt(i, this.s.time) }
   hw(i: Incident) { return hwAt(i, this.s.time) }
@@ -131,6 +133,7 @@ export class Sim {
     else {
       const st = this.ns(target), k = def.k * (1 - 0.12 * (st.redun - 1)) * (1 - 0.12 * st.shield)
       srv = n.srv * k
+      if (n.mine) { const m = this.load.mine.find(x => this.w.nodes[x.i].id === n.id), use = PRESETS[n.mine.preset].use, d = m ? m.by.map(([c, v]) => [c, v * this.demand[c] * LoadModel.use(C[c], this.s.time, use)] as [number, number]).filter(x => x[1] > 0) : [], all = d.reduce((a, x) => a + x[1], 0), took = Math.min(all, room(n.mine) * 0.7) * k; const by = d.map(([c, v]) => [c, Math.round((took * v) / Math.max(1, all))] as [number, number]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]), people = by.reduce((a, x) => a + x[1], 0); return { people, devices: Math.round(by.reduce((a, [c, p]) => a + p * C[c].dev, 0)), servers: Math.max(1, Math.round(srv)), by } }
       if (n.t === 'cloud' || n.t === 'dc') { const w = this.w.serve.get(this.w.nodeIdx.get(target)!)!; for (let c = 0; c < C.length; c++) share[c] = Math.min(0.55, w[c] * 1.35) * k }
       else if (n.t === 'sat') { const c0 = CONSTELLATIONS.find(x => x.id === n.id); if (c0?.users) { let all = 0; const q = C.map(c => { const v = (c.pop * c.share) / 100 * (c.pop / 1e6 < 5 ? 3 : 1); all += v; return v }); for (let c = 0; c < C.length; c++) share[c] = Math.min(0.3, ((c0.users * (q[c] / all)) / Math.max(1, (C[c].pop * C[c].share) / 100))) * k } }
       else if (n.t === 'net') { for (let c = 0; c < C.length; c++) share[c] = (n.reg?.[C[c].cont as Cont] ?? 0) * 0.16 * k + (C[c].cc === n.cc ? 0.12 * k : 0) }
@@ -162,7 +165,7 @@ export class Sim {
   // ------------------------------------------------------------------ incidents
   private pick(kindForced?: IncidentKind): { kind: IncidentKind; target: string; seg: number } | null {
     const crowd = !kindForced && this.s.incidents.filter(i => LONG.includes(i.kind)).length >= (this.s.freq === 'chaos' ? 30 : 14) // repairs that last for weeks must not pile up without limit
-    const kinds = (Object.keys(KINDS) as IncidentKind[]).filter(k => (k !== 'viral' || this.s.worldEvents) && !(crowd && LONG.includes(k)))
+    const kinds = (Object.keys(KINDS) as IncidentKind[]).filter(k => KINDS[k].weight > 0 && (k !== 'viral' || this.s.worldEvents) && !(crowd && LONG.includes(k)))
     let kind = kindForced
     if (!kind) { let x = this.rand() * kinds.reduce((s, k) => s + KINDS[k].weight, 0); kind = kinds.find(k => (x -= KINDS[k].weight) < 0) ?? 'anchor' }
     const def = KINDS[kind]
@@ -184,10 +187,11 @@ export class Sim {
     }
     return null
   }
-  /** Chooses a random incident that is large enough to matter. */
-  private choose(minPeople = 40000): Omit<PlannedIncident, 'at' | 'id'> | null {
-    let best: Omit<PlannedIncident, 'at' | 'id'> | null = null
-    for (let i = 0; i < 6; i++) { const p = this.pick(); if (!p) continue; const impact = this.impact(p.kind, p.target, p.seg); if (!best || impact.people > best.impact.people) best = { ...p, r: this.rand(), impact }; if (impact.people >= minPeople) break }
+  /** Chooses a random incident. Small ones happen every day, large ones are rare. */
+  private choose(): Omit<PlannedIncident, 'at' | 'id'> | null {
+    const own = this.w.nodes.filter(n => n.mine && this.ns(n.id).on && !this.incidentAt(n.id)); if (own.length && this.rand() < Math.min(0.14, 0.04 + own.length * 0.01)) { const n = own[Math.floor(this.rand() * own.length)], l = (['power', 'heat', 'disk', 'update', 'cert'] as IncidentKind[]).filter(k => KINDS[k].targets.includes('dc')), kind = l[Math.floor(this.rand() * l.length)]; return { kind, target: n.id, seg: -1, r: this.rand(), impact: this.impact(kind, n.id, -1) } }
+    const x = this.rand(), [lo, hi] = x < 0.8 ? [3000, 900000] : x < 0.96 ? [900000, 9e6] : [9e6, Infinity]; let best: Omit<PlannedIncident, 'at' | 'id'> | null = null, bd = Infinity
+    for (let i = 0; i < 12 && bd; i++) { const p = this.pick(); if (!p) continue; const impact = this.impact(p.kind, p.target, p.seg), n = Math.max(1, impact.people), d = n < lo ? Math.log(lo / n) * 1.5 : n > hi ? Math.log(n / hi) : 0; if (d < bd) { bd = d; best = { ...p, r: this.rand(), impact } } }
     return best
   }
   make(p: PlannedIncident, bg: boolean): Incident {
@@ -205,6 +209,10 @@ export class Sim {
       tail = where.startsWith('(') ? `${what} ${where}` : `${where} ${what}`
     }
     const title = cable ? `${{ anchor: 'Обрыв кабеля', quake: 'Землетрясение порвало кабель', overload: 'Перегружен кабель' }[p.kind as string] ?? def.name} ${cable.name}` : `${def.name}: ${n!.name}`
+    if (p.atk) {
+      const a = ATK[p.kind as AttackKind], act = a.acts.repel ? 'repel' : 'isolate', title = `${a.title} ${n?.name ?? cable!.name}`
+      return { id: p.id, kind: p.kind, target: p.target, seg: -1, r: p.r, at: p.at, lat, lon, title, cause, text: p.text ?? `${a.texts[0]}. ${cause}`, place, impact: p.impact, start: 0, stages: [{ id: 'work', name: 'Отбиваем атаку', est: 0, ms: 0 }], route: null, method: act, crews: 3, duty: p.atk.duty, by: p.at, byMs: 0, bk: 0, dutyBy: 0, react: 0, breact: 0, stage: 0, log: [{ t: p.at, text: a.texts[0] }], bg, atk: p.atk }
+    }
     const [d0, d1] = def.duty, h = hash01(`${p.r}:${p.id}:duty`), base = { id: p.id, kind: p.kind, target: p.target, seg: p.seg, r: p.r, at: p.at, lat, lon }, by = bypassPlan(base, p.impact, this.demand)
     const inc: Incident = { ...base, title, cause, text: p.text ?? `${cause}, ${tail}`, place, impact: p.impact, start: 0, stages: [], route: null, method: def.methods[0].id, crews: 1, duty: Math.round((d0 + (d1 - d0) * h) * HOUR), by: 0, byMs: by.ms, bk: p.bk ?? by.k, dutyBy: Math.round((Math.min(d0, 0.8) + 0.4 + h * 0.8) * HOUR), react: 0, breact: 0, stage: 0, log: [{ t: p.at, text: cause }], bg }
     Object.assign(inc, this.stagesFor(inc, def.methods[0], 1)); return inc
@@ -221,9 +229,8 @@ export class Sim {
     { st.total++; st.byKind[p.kind] = (st.byKind[p.kind] ?? 0) + 1; st.bestGap = Math.max(st.bestGap, p.at - st.lastBad); st.lastBad = p.at; this.dayStat(p.at).n++ }
     if (!st.biggest || inc.impact.people > st.biggest.people) st.biggest = { title: inc.title, people: inc.impact.people, at: inc.at }
     this.s.journal.push({ i: inc.id, t: inc.target, k: inc.kind, a: inc.at, b: 0, w: 1, eff: 0, h: [], ws: inc.impact.people / Math.max(1, this.totalDemand), c: inc.impact.by.slice(0, 60).map(([c, n]) => [c, round4(n / Math.max(1, this.demand[c]))]), p: inc.impact.people, n: inc.title, ap: this.siteShares(inc) })
-    this.addNews('bad', `${inc.title}. ${inc.text}.`, undefined, inc.id, p.at)
     if (this.w.cable(p.target)) this.setCable(p.target, { wear: Math.min(1, this.cs(p.target).wear + 0.1) }); else this.setNode(p.target, { wear: Math.min(1, this.ns(p.target).wear + 0.08) })
-    this.dirty = true; this.recount()
+    this.dirty = true; this.recount(); this.voice?.born(inc)
     this.emit({ e: 'spawn', inc }); return inc
   }
   trigger(kind: IncidentKind, target?: string, seg = -1): Incident | null {
@@ -231,20 +238,74 @@ export class Sim {
     if (target) { if (this.incidentAt(target)) { this.emit({ e: 'toast', text: 'Здесь уже идёт авария', tone: 'info' }); return null } const c = this.w.cable(target); p = { kind, target, seg: c ? (seg >= 0 ? seg : Math.floor(this.rand() * c.segs.length)) : -1 } }
     else { let best = 0; for (let i = 0; i < 8; i++) { const q = this.pick(kind); if (!q) continue; const im = this.impact(q.kind, q.target, q.seg).people; if (im > best || !p) { best = im; p = q } } }
     if (!p) return null
-    this.invalidate(); return this.spawn({ ...p, id: this.newId(), at: this.s.time, r: this.rand(), impact: this.impact(p.kind, p.target, p.seg) }, false, true)
+    const r = this.rand(), impact = this.impact(p.kind, p.target, p.seg); this.invalidate(); return this.spawn({ ...p, id: this.newId(), at: this.s.time, r, impact, ...(isAttack(kind) ? this.arm(kind, p.target, r, impact) : {}) }, false, true)
   }
   private newId() { return `i${this.s.nextId++}` }
+
+  // ------------------------------------------------------------------ attacks
+  /** Objects next to the target: the same owner first, then whoever is near. An attack spreads there. */
+  neighbours(id: string, n = 6): string[] {
+    const a = this.w.node(id); if (!a) return []; const g = groupOf(a), ok = (t: string) => t === 'cloud' || t === 'dc' || t === 'cdn' || t === 'ix'
+    return this.w.nodes.filter(x => x.id !== id && ok(x.t)).map(x => ({ id: x.id, d: km(a.lat, a.lon, x.lat, x.lon) + (groupOf(x) === g ? 0 : 2500) })).sort((x, y) => x.d - y.d).slice(0, n).map(x => x.id)
+  }
+  /** Any object can be attacked: a country, an owner or a site stands for its largest place, a cable for its landing station. */
+  victim(id: string): string | null {
+    const top = (l: NetNode[]) => l.filter(n => n.t !== 'sat' && n.t !== 'land').sort((a, b) => b.srv - a.srv)[0]?.id ?? l[0]?.id ?? null
+    if (id.startsWith('c:')) return top(this.w.nodes.filter(n => 'c:' + n.cc === id)); if (id.startsWith('p:')) return top(this.w.nodes.filter(n => 'p:' + groupOf(n) === id))
+    if (id.startsWith('a:')) { const i = APPS.findIndex(a => a.id === id.slice(2)); if (i < 0) return null; const m = this.sites.model, q = m.poolsOf(APPS[i]).core; let b = 0; q.z.forEach((z, k) => { if (z > q.z[b]) b = k }); return this.w.nodes[q.nodes[b]].id }
+    return this.w.cable(id)?.lands[0] ?? (this.w.node(id) || this.w.cable(id) ? id : null)
+  }
+  private arm(kind: AttackKind, target: string, r: number, impact: Impact): { atk: Incident['atk'] } {
+    const idle = GROUPS.map((_, k) => k).filter(k => !(this.s.traced?.[k] && this.s.time - this.s.traced[k] < 14 * DAY)), pool = idle.length ? idle : [0]
+    return { atk: makeAtk(kind, r, { ...this.ns(target).def }, impact.people, this.neighbours(target), pool[Math.floor(hash01(r + 'group') * pool.length)]) }
+  }
+  private chooseAttack(): Omit<PlannedIncident, 'at' | 'id'> | null {
+    let x = this.rand() * ATTACKS.reduce((s, k) => s + ATK[k].weight, 0); const kind = ATTACKS.find(k => (x -= ATK[k].weight) < 0) ?? 'ddos', def = ATK[kind], big = this.rand(), [lo, hi] = big < 0.75 ? [3000, 2e6] : big < 0.95 ? [2e6, 12e6] : [12e6, Infinity]
+    let best: Omit<PlannedIncident, 'at' | 'id'> | null = null, bd = Infinity; const own = this.w.nodes.filter(n => n.mine)
+    for (let i = 0; i < 40 && bd; i++) {
+      const n = own.length && this.rand() < 0.03 ? own[Math.floor(this.rand() * own.length)] : this.w.nodes[Math.floor(this.rand() * this.w.nodes.length)], st = this.ns(n.id)
+      if (!def.targets.includes(n.t) || !st.on || st.maint || this.s.offs[n.id] || this.incidentAt(n.id)) continue
+      if (Object.keys(def.guards).some(g => st.def?.[g as Guard]) && this.rand() < 0.45) continue // a protected target is chosen less often
+      const impact = this.impact(kind, n.id, -1), p = Math.max(1, impact.people), d = n.mine ? 0 : p < lo ? Math.log(lo / p) * 1.5 : p > hi ? Math.log(p / hi) : 0; if (d < bd) { bd = d; const r = this.rand(); best = { kind, target: n.id, seg: -1, r, impact, ...this.arm(kind, n.id, r, impact) } }
+    }
+    return best
+  }
+  /** One press of a defence button. Returns why nothing happened, or an empty string. */
+  defend(id: string, a: Defence, duty = false): string {
+    const i = this.s.incidents.find(x => x.id === id); if (!i?.atk) return 'Атака закончилась'; const t = Math.max(this.s.time, i.at), no = canAct(i, a, t); if (no) { if (!duty) this.emit({ e: 'toast', text: no, tone: 'info' }); return no }
+    const before = courseOf(i); i.atk.acts[a] = t; const c = courseOf(i), kind = ATK[i.kind as AttackKind].acts[a]!.e
+    if (!i.start && kind !== 'slow' && !(kind === 'find' && !ATK[i.kind as AttackKind].acts[a]!.ends)) { i.start = t; i.byPlayer = !duty; this.voice?.started(i, duty); this.emit({ e: 'fixing', id }) } else if (!duty && c.end < before.end) i.byPlayer = true
+    i.log.push({ t, text: duty ? 'Дежурная команда отбивает атаку сама' : `${DEFENCE_NAME[a]}: приказ отдан` }); this.dirty = true; this.sites.drop()
+    if (!duty) { const left = c.over - t; this.emit({ e: 'toast', tone: 'ok', text: { stop: `Чужих выгоним примерно через ${duration(Math.max(MIN, Math.round(left / MIN) * MIN))}`, cut: 'Объект отрезан от сети: дальше атака не пройдёт', damp: 'Щит поднимается, лишние запросы отсекаются', slow: 'Дверей у атаки стало меньше, она идёт медленнее', heal: c.heal ? `Восстанавливаем, осталось около ${duration(Math.max(MIN, Math.round((c.end - t) / MIN) * MIN))}` : 'Возвращаем всё из копии', find: 'Идём по следу' }[kind] }) }
+    return ''
+  }
+  /** Turns the guards of an object on. It takes a realistic time. */
+  protect(ids: string[], g: Guard) {
+    let n = 0, last: Job | null = null; for (const id of ids) { if (!this.w.node(id) || this.ns(id).def?.[g] || this.s.jobs.some(j => j.kind === 'guard' && j.target === id && j.data.key === g)) continue; last = this.work('guard', id, GUARD[g].name, this.w.node(id)!.mine ? [0.05, 0.2] : GUARD[g].hours, {}, g, ids.length > 1) ?? last; n++ }
+    if (ids.length > 1) this.emit({ e: 'toast', tone: n ? 'ok' : 'info', text: n ? `${GUARD[g].name}: ставим на ${n} ${n === 1 ? 'объект' : 'объектов'}` : 'Там это уже есть' }); void last; return n
+  }
+  private atkSettle(i: Incident) {
+    const t = this.s.time; if (!i.start && t >= i.at + i.duty) this.defend(i.id, courseOf(i).stage.length > 3 && ATK[i.kind as AttackKind].acts.restore ? 'restore' : ATK[i.kind as AttackKind].acts.repel ? 'repel' : 'isolate', true)
+    const c = courseOf(i), k = stageAt(c, t), n = ATK[i.kind as AttackKind]
+    while (i.stage < k) { i.stage++; if (!c.stage.some(x => x[1] === i.stage)) continue; const text = i.stage < 4 ? n.texts[i.stage] : c.heal ? 'Чужих выгнали, чиним испорченное' : 'Атака отбита'; i.log.push({ t, text }); this.emit({ e: 'stage', id: i.id, text: i.stage < 4 ? `${STAGES[i.stage]}: ${text.toLowerCase()}` : text }); this.dirty = true; this.voice?.attack(i, i.stage) }
+    c.hits.forEach((x, q) => { if (x === t || (x < t && x > t - 1)) { i.log.push({ t, text: `Заражён ещё один узел: ${this.name(i.atk!.inf[q].id)}` }); this.dirty = true } })
+    if (c.found === t) { (this.s.traced ??= {})[i.atk!.group] = t; i.log.push({ t, text: `Источник найден: это «${GROUPS[i.atk!.group]}»` }); this.emit({ e: 'toast', text: `Источник найден: «${GROUPS[i.atk!.group]}»`, tone: 'ok' }) }
+    if (t >= c.end) this.resolve(i)
+  }
+  /** Course of an attack for the charts: harm and hostile requests. */
+  atkCurve(i: { at: number; kind: IncidentKind; atk?: Incident['atk']; r: number }, to: number, n = 80) { const c = courseOf(i), f = (v: number[]) => Array.from({ length: n + 1 }, (_, k) => Math.round(valueAt(c, v, i.at + ((to - i.at) * k) / n) * 1000) / 1000); return { harm: f(c.harm), mal: f(c.mal) } }
 
   methods(i: Incident): Method[] { return KINDS[i.kind].methods }
   /** Starts the repair with one press. The repair itself takes its realistic time. */
   fix(id: string, method?: string, duty = false) {
-    const i = this.s.incidents.find(x => x.id === id); if (!i || i.start) return
+    const i = this.s.incidents.find(x => x.id === id); if (!i || (i.start && !i.atk)) return
+    if (i.atk) { this.defend(id, ATK[i.kind as AttackKind].acts.repel ? 'repel' : 'isolate', duty); return }
     const def = KINDS[i.kind], m = def.methods.find(x => x.id === method) ?? def.methods[0]
     if (m.id !== i.method) { i.method = m.id; Object.assign(i, this.stagesFor(i, m, i.crews)); this.invalidate() }
     i.start = Math.max(this.s.time, i.at); i.byPlayer = !duty; i.stage = 0; i.log.push({ t: i.start, text: duty ? 'Дежурная команда начала ремонт сама' : `Ремонт начат: ${m.name.toLowerCase()}` }, { t: i.start, text: i.stages[0].name })
-    this.s.stats.spent += 0.4 + i.impact.servers / 40000; this.emit({ e: 'fixing', id })
+    this.s.stats.spent += 0.4 + i.impact.servers / 40000; this.voice?.started(i, duty); this.emit({ e: 'fixing', id })
   }
-  fixAll() { let n = 0; for (const i of this.s.incidents) { if (!i.start) { this.fix(i.id); n++ } if (!i.by) { this.detour(i.id); n++ } } return n }
+  fixAll() { let n = 0; for (const i of [...this.s.incidents]) { if (!i.start) { this.fix(i.id); n++ } if (!i.by) { this.detour(i.id); n++ } } return n }
   /** More crews shorten the work that is still ahead; the road, the weather and the tests take as long as before. */
   moreCrews(id: string) {
     const i = this.s.incidents.find(x => x.id === id); if (!i || i.crews >= 3) return
@@ -264,22 +325,22 @@ export class Sim {
     const c = this.w.cable(target), on = !(c ? this.cs(target).bypass : this.ns(target).bypass); if (c) this.setCable(target, { bypass: on }); else this.setNode(target, { bypass: on }); this.emit({ e: 'toast', text: on ? 'Трафик идёт в обход этого объекта' : 'Обход снят, трафик снова идёт здесь', tone: 'info' })
   }
   /** Moment when most of the people were back online. */
-  backAt(i: Incident) { const end = repairEnd(i) || Infinity; return Math.min(end, i.by && i.bk >= 0.6 ? i.by + i.byMs : Infinity) }
+  backAt(i: Incident) { if (i.atk) { const c = courseOf(i), k = c.harm.findIndex((v, q) => q > 0 && c.t[q] >= c.over && v < 0.3); return k < 0 ? c.end : c.t[k] } const end = repairEnd(i) || Infinity; return Math.min(end, i.by && i.bk >= 0.6 ? i.by + i.byMs : Infinity) }
   private resolve(i: Incident) {
     const s = this.s, st = s.stats, now = s.time, def = KINDS[i.kind], mine = !!(i.byPlayer || i.byPlayerBy), repairMs = now - i.start, back = Math.min(now, this.backAt(i)) - i.at
     s.incidents = s.incidents.filter(x => x !== i); i.endAt = now
     // stars: one for finishing, one for a quick reaction, one for getting people back online quickly; the length of the repair itself does not matter
     const quick = Math.min(i.byPlayer ? i.react : Infinity, i.byPlayerBy ? i.breact : Infinity) <= 5 * MIN, soon = Math.min(i.byPlayerBy && i.bk >= 0.6 ? i.breact + i.byMs : Infinity, i.byPlayer ? i.react + repairMs : Infinity) <= 2 * HOUR
-    const stars = mine ? 1 + +quick + +soon : 1, m = def.methods.find(x => x.id === i.method)
-    i.log.push({ t: now, text: 'Ремонт завершён, всё работает' })
-    const item: HistoryItem = { id: i.id, kind: i.kind, target: i.target, title: i.title, cause: i.text, place: i.place, at: i.at, end: now, people: i.impact.people, devices: i.impact.devices, servers: i.impact.servers, countries: i.impact.by.slice(0, 12), stars, byPlayer: mine, method: i.byPlayer ? m?.name ?? '' : 'Дежурная команда', repairMs, backMs: back, react: i.byPlayer ? i.react : i.breact, lat: i.lat, lon: i.lon, bg: i.bg, log: i.log, curve: this.curveOf(i, now) }
+    const run = i.atk ? courseOf(i) : null, stars = !mine ? 1 : run ? (run.peak < 0.2 ? 3 : run.peak < 0.6 ? 2 : 1) : 1 + +quick + +soon, m = def.methods.find(x => x.id === i.method)
+    if (run) { i.impact = { ...i.impact, people: Math.round(i.impact.people * run.peak), devices: Math.round(i.impact.devices * run.peak), servers: Math.max(1, Math.round(i.impact.servers * Math.max(run.peak, ...run.hw))), by: i.impact.by.map(([c, p]) => [c, Math.round(p * run.peak)] as [number, number]).filter(x => x[1] > 0) } }
+    i.log.push({ t: now, text: run ? 'Атака закончилась, всё работает' : 'Ремонт завершён, всё работает' })
+    const item: HistoryItem = { id: i.id, kind: i.kind, target: i.target, title: i.title, cause: i.text, place: i.place, at: i.at, end: now, people: i.impact.people, devices: i.impact.devices, servers: i.impact.servers, countries: i.impact.by.slice(0, 12), stars, byPlayer: mine, method: run ? (Object.keys(i.atk!.acts) as Defence[]).map(k => DEFENCE_NAME[k]).join(', ') : i.byPlayer ? m?.name ?? '' : 'Дежурная команда', repairMs, backMs: back, react: i.byPlayer ? i.react : i.breact, lat: i.lat, lon: i.lon, bg: i.bg, log: i.log, ...(run ? { atk: i.atk, r: i.r, curve: this.atkCurve(i, now).harm.map(v => Math.round((1 - v) * 1000) / 1000), mal: this.atkCurve(i, now).mal, loot: run.loot[run.loot.length - 1] } : { curve: this.curveOf(i, now) }) }
     s.history.push(item); if (s.history.length > 200) s.history.shift()
     const wear = m?.wear ?? 0; if (this.w.cable(i.target)) this.setCable(i.target, { wear: clamp(this.cs(i.target).wear + wear, 0.02, 1) }); else this.setNode(i.target, { wear: clamp(this.ns(i.target).wear + wear, 0.02, 1), ...(m?.id === 'patch' ? { sw: Math.min(SW.length - 1, this.ns(i.target).sw + 1), swPrev: this.ns(i.target).sw } : {}) })
     const je = this.entry(i.id); if (je) je.b = now
-    const rep = (st.rep[i.kind] ??= [0, 0, 0]); rep[0]++; rep[1] += repairMs; rep[2] += back
+    const rep = (st.rep[i.kind] ??= [0, 0, 0]); rep[0]++; rep[1] += run ? now - i.at : repairMs; rep[2] += back
     if (mine) { st.fixed++; this.dayStat(now).fixed++; if (stars === 3) st.stars3++; if (!st.fastest || back < st.fastest) st.fastest = back; if (s.scenario) s.scenario.fixed++ } else st.auto++
-    st.regained += i.impact.people; s.trust = clamp(s.trust + (mine ? stars * 0.7 : 0.1) + (m?.trust ?? 0), 0, 100)
-    this.addNews('good', `${this.name(i.target)}: ремонт завершён за ${duration(Math.round(repairMs / MIN) * MIN)}.`, undefined, i.id)
+    st.regained += i.impact.people; this.voice?.over(item)
     this.dirty = true; this.emit({ e: 'resolved', item })
   }
   /** Share of people online over the whole incident, for the drop and recovery chart. Follows from the same formula as the simulation. */
@@ -298,8 +359,7 @@ export class Sim {
     const st = this.s.stats, min = dt / MIN, t = this.s.time; this.recount(); const on = this.online
     st.demandMin += this.totalDemand * min; st.servedMin += on * min; st.maxOnline = Math.max(st.maxOnline, on)
     const d = this.dayStat(t); d.lost += this.totalOffline * min; d.demand += this.totalDemand * min; d.peak = Math.max(d.peak, this.totalOffline)
-    const f = this.totalOffline / Math.max(1, this.totalDemand), h = dt / HOUR
-    this.s.trust = clamp(this.s.trust + (f < 0.002 ? 0.12 * h * (1 - this.s.trust / 101) : -Math.min(2.2, f * 30) * h * 0.12), 0, 100)
+    const h = dt / HOUR
     st.earned += on * min * 2.1e-9; st.spent += h * 0.02
     // Simpson's rule is exact here because the loss is a product of two straight ramps between the stops
     for (const i of this.s.incidents) { const e = this.entry(i.id); if (e) e.eff += (dt / 6) * (lossAt(i, t) + 4 * lossAt(i, t + dt / 2) + lossAt(i, t + dt)) }
@@ -316,13 +376,17 @@ export class Sim {
       for (const j of s.jobs) if (j.end > t) next = Math.min(next, j.end)
       if (this.booting) for (const id in s.offs) { const u = s.offs[id].up; if (u && u.b > t) next = Math.min(next, u.b) }
       for (const k in s.breaks) { const u = s.breaks[k].up; if (u) { if (u.b > t) next = Math.min(next, u.b); const x = Math.round(u.a + (u.b - u.a) * 0.35); if (x > t) next = Math.min(next, x) } }
-      next = Math.min(next, Math.max(t, s.queue.length ? s.queue[0].at : s.nextAt)); if (ai < act.length) next = Math.min(next, Math.max(t, act[ai].at))
+      next = Math.min(next, Math.max(t, s.queue.length ? s.queue[0].at : Math.min(s.nextAt, s.nextAtk ?? Infinity))); if (ai < act.length) next = Math.min(next, Math.max(t, act[ai].at))
       const dt = next - t; if (dt > 0) { this.integrate(dt); s.time = next }
       this.settle()
       if (s.queue.length) { if (s.queue[0].at <= s.time) { const p = s.queue.shift()!; if (!this.incidentAt(p.target) && this.isOn(p.target)) { this.recount(); this.spawn(p, !!o.actions) } } }
-      else if (s.nextAt <= s.time) { this.recount(); const c = this.choose(); if (c) { const p: PlannedIncident = { ...c, id: this.newId(), at: s.time }, i = this.spawn(p); o.out?.push({ ...p, text: i.text, bk: i.bk }) } s.nextAt = s.time + this.gap() }
-      while (ai < act.length && act[ai].at <= s.time) { const a = act[ai++]; if (a.act === 'by') this.detour(a.id); else this.fix(a.id); const i = s.incidents.find(x => x.id === a.id); if (i) { i.react ||= Math.max(1, s.time - i.at); i.breact ||= Math.max(1, s.time - i.at) } }
-      if (dt > 0) o.each?.(dt)
+      else {
+        const born = (c: Omit<PlannedIncident, 'at' | 'id'> | null) => { if (!c) return; const p: PlannedIncident = { ...c, id: this.newId(), at: s.time }, i = this.spawn(p); o.out?.push({ ...p, ...(p.atk ? { atk: { ...p.atk, acts: {} } } : {}), text: i.text, bk: i.bk }) }
+        if (s.nextAt <= s.time) { this.recount(); born(this.choose()); s.nextAt = s.time + this.gap() }
+        if ((s.nextAtk ?? Infinity) <= s.time) { this.recount(); born(this.chooseAttack()); s.nextAtk = s.time + this.gapAtk() }
+      }
+      while (ai < act.length && act[ai].at <= s.time) { const a = act[ai++]; this.press(a); const i = s.incidents.find(x => x.id === a.id); if (i) { i.react ||= Math.max(1, s.time - i.at); i.breact ||= Math.max(1, s.time - i.at) } }
+      this.voice?.step(); if (dt > 0) o.each?.(dt)
     }
     this.recount()
   }
@@ -330,14 +394,15 @@ export class Sim {
   private settle() {
     const s = this.s, t = s.time
     for (const i of [...s.incidents]) {
+      if (i.atk) { const e = this.entry(i.id); if (e && t > i.at && courseOf(i).t.includes(t)) e.h.push(t, Math.round(e.eff)); this.atkSettle(i); continue }
       if (!i.start && t >= i.at + i.duty) this.fix(i.id, undefined, true)
       if (!i.by && t >= i.at + i.dutyBy) this.detour(i.id, true)
       const e = this.entry(i.id); if (e && t > i.at && this.turning(i, t)) e.h.push(t, Math.round(e.eff))
-      if (i.by && t === i.by + i.byMs) { const back = Math.round(i.impact.people * i.bk); i.log.push({ t, text: `Обход работает, связь вернули: ${big(back)} чел.` }); this.dirty = true; this.addNews('good', `${this.name(i.target)}: трафик идёт в обход, ${i.bk > 0.6 ? 'почти все снова в сети' : 'но запасных путей мало и интернет медленный'}.`, undefined, i.id); if (!bgQuiet(i)) this.addNews('user', THANKS[Math.floor(this.say() * THANKS.length)], NICKS[Math.floor(this.say() * NICKS.length)], i.id); this.emit({ e: 'back', id: i.id, people: back }) }
+      if (i.by && t === i.by + i.byMs) { const back = Math.round(i.impact.people * i.bk); i.log.push({ t, text: `Обход работает, связь вернули: ${big(back)} чел.` }); this.dirty = true; this.voice?.back(i); this.emit({ e: 'back', id: i.id, people: back }) }
       if (i.start) {
         let x = i.start, k = 0; while (k < i.stages.length && t >= x + i.stages[k].ms) x += i.stages[k++].ms
         if (k >= i.stages.length) { this.resolve(i); continue }
-        while (i.stage < k) { const was = i.stages[i.stage++]; if (was.why) i.log.push({ t, text: was.why }); i.log.push({ t, text: i.stages[i.stage].name }); this.emit({ e: 'stage', id: i.id, text: i.stages[i.stage].name }); this.dirty = true }
+        while (i.stage < k) { const was = i.stages[i.stage++]; if (was.why) { i.log.push({ t, text: was.why }); this.voice?.delay(i, was.why) } i.log.push({ t, text: i.stages[i.stage].name }); this.emit({ e: 'stage', id: i.id, text: i.stages[i.stage].name }); this.dirty = true }
       }
     }
     if (this.booting) for (const id of Object.keys(s.offs)) { const u = s.offs[id].up; if (u && t >= u.b) this.arrive(id) }
@@ -350,58 +415,47 @@ export class Sim {
     const young = Math.min(1, 0.06 + this.s.stats.total * 0.12) // the first incidents of a new world come sooner
     return Math.round(clamp(-Math.log(1 - this.rand() * 0.985) * m * young, 0.04 * m * young, 4 * m))
   }
+  private gapAtk() { const m = ATK_FREQ[this.s.atkFreq ?? 'real'] * HOUR; return m === Infinity ? Infinity : Math.round(clamp(-Math.log(1 - this.rand() * 0.985) * m, 0.08 * m, 3.5 * m)) }
   setFreq(f: Frequency) { this.s.freq = f; this.invalidate(); this.s.nextAt = f === 'off' ? Infinity : this.s.time + this.gap() * 0.5 }
+  setAtkFreq(f: Frequency) { this.s.atkFreq = f; this.invalidate(); this.s.nextAtk = f === 'off' ? Infinity : this.s.time + this.gapAtk() * 0.5 }
   /** The planned future no longer fits the world: it will be chosen again, starting at the same moment. */
-  invalidate() { const s = this.s; if (s.queue.length) { s.nextAt = Math.min(s.queue[0].at, s.nextAt); s.queue = [] } s.planEnd = 0 }
+  invalidate() { const s = this.s; if (s.queue.length) { const a = s.queue.find(p => !p.atk), b = s.queue.find(p => p.atk); if (a) s.nextAt = Math.min(a.at, s.nextAt); if (b) s.nextAtk = Math.min(b.at, s.nextAtk ?? Infinity); s.queue = [] } s.planEnd = 0 }
 
-  /** One frame of an open game: `real` milliseconds of the player's time. */
+  /** One frame of an open game: `real` milliseconds have passed on the clock of the device. */
   tick(real: number) {
-    const s = this.s; if (this.skip) { this.skipStep(real); return }
-    if (s.speed <= 0) { this.refreshNet(real, true); return }
-    const sec = real / 1000; for (const i of s.incidents) { if (!i.start) i.react += real; if (!i.by) i.breact += real }
-    this.carry += real * s.speed; const whole = Math.floor(this.carry); this.carry -= whole; this.run(s.time + whole)
+    const s = this.s, sec = real / 1000; for (const i of s.incidents) { if (!i.start) i.react += real; if (!i.by) i.breact += real }
+    this.carry += real; const whole = Math.floor(this.carry); this.carry -= whole; this.run(s.time + whole)
     this.ruleClock += sec; if (this.ruleClock > 1.5) { this.ruleClock = 0; this.applyRules(); this.checkAchievements() }
-    this.chatClock += sec; if (this.chatClock > 9) { this.chatClock = 0; this.chatter() }
     this.sampleClock += sec; if (this.sampleClock >= 0.5) { this.sampleClock = 0; this.flow(); this.sample(); this.record() }
-    this.refreshNet(real, false); this.watch(); if (s.scenario && !s.scenario.done) this.tickScenario()
+    this.refreshNet(real); this.watch(); if (s.scenario && !s.scenario.done) this.tickScenario()
     this.prune()
   }
-  /** Fast forward to the end of a repair, a building project or to the next incident. The whole world moves; nothing is skipped over. */
-  skip: { kind: 'inc' | 'job' | 'boot' | 'next' | 'by'; id: string; from: number; rate: number; seen: number } | null = null
-  skipEnd(k = this.skip): number {
-    const s = this.s; if (!k) return 0
-    if (k.kind === 'next') return s.queue.length ? s.queue[0].at : s.nextAt
-    if (k.kind === 'job') return s.jobs.find(j => j.id === k.id)?.end ?? 0
-    if (k.kind === 'boot') return s.offs[k.id]?.up?.b ?? 0
-    const i = s.incidents.find(x => x.id === k.id); if (!i) return 0
-    return k.kind === 'by' ? (i.by && s.time < i.by + i.byMs ? i.by + i.byMs : 0) : repairEnd(i) || i.at + i.duty
-  }
-  startSkip(kind: 'inc' | 'job' | 'boot' | 'next' | 'by', id = '') {
-    const k = { kind, id, from: this.s.time, rate: 0, seen: this.s.stats.total }, end = this.skipEnd(k); if (!end || end === Infinity) { this.emit({ e: 'toast', text: kind === 'next' ? 'Случайные сбои выключены в настройках мира' : 'Здесь перематывать нечего', tone: 'info' }); return }
-    const span = end - this.s.time; k.rate = Math.max(600, span / clamp(2200 + (span / DAY) * 260, 2500, 26000)); this.skip = k
-  }
-  stopSkip() { if (this.skip) { this.skip = null; this.updateNet(); this.flow(); this.record() } }
-  private skipStep(real: number) {
-    const k = this.skip!, end = this.skipEnd(k); if (!end) { this.stopSkip(); return }
-    const span = Math.min(real, 250) * k.rate, target = Math.min(end, this.s.time + span); this.flowEvery = Math.max(5000, span / 3); this.recEvery = Math.max(5000, span / 3); this.netStep = Math.max(HOUR, span)
-    this.run(target, { step: clamp(span / 6, 60000, 6 * HOUR), each: () => this.away() }); this.checkAchievements(); if (this.s.scenario && !this.s.scenario.done) this.tickScenario()
-    this.prune(); this.netAt += real; if (this.dirty && this.netAt > 300) this.updateNet(); this.watched = this.s.time
-    if (this.skipEnd(k) === 0 || this.s.time >= end) { this.skip = null; this.updateNet(); this.flow(); this.record(); this.emit({ e: 'arrived', id: k.id }) }
-  }
   private carry = 0
-  private flowEvery = 5000; private recEvery = 5000; private recNext = 0; private netStep = HOUR; private netNext = 0
+  /** Step of the replay after an absence, ms: the load and the measurements are calculated this often. */
+  flowEvery = 5000; private recEvery = 5000; private recNext = 0; private netStep = HOUR; private netNext = 0
   /** Load, network and measurements while the world runs fast or the game was closed. */
   private away() { const t = this.s.time; if (t - this.loadAt >= this.flowEvery) this.flow(); if (t >= this.netNext) { this.netNext = t + this.netStep; this.updateNet() } if (t >= this.recNext) { this.recNext = t + this.recEvery; this.record() } }
   /** Brings the live load up to the current moment. */
   flow() {
     const s = this.s, dt = this.loadAt ? s.time - this.loadAt : 0; if (this.loadAt && dt <= 0) return; this.loadAt = s.time; this.recount()
-    this.load.step(s.time, dt, this.demand.map((v, c) => v - this.offline[c] + this.retry[c] * 0.92), this.offline, s.load, i => this.nodeInput(i), s.speed >= 600 || this.skip ? 0.2 : s.speed >= 60 ? 0.6 : 1)
+    if (this.load.mine.length) this.sites.model.cover = this.load.cover
+    this.load.step(s.time, dt, this.demand.map((v, c) => v - this.offline[c] + this.retry[c] * 0.92), this.offline, s.load, i => this.nodeInput(i))
   }
   private nodeInput(k: number): NodeInput {
-    const n = this.w.nodes[k], id = n.id, st = this.ns(id), off = this.s.offs[id], w = off ? off.w * this.offFactor(id) : 0, inc = this.busy.get(id), hw = inc ? this.hw(inc) : 0, jammed = inc && (inc.kind === 'ddos' || inc.kind === 'viral' || inc.kind === 'overload')
-    return { avail: (1 - w) * (this.s.offs['c:' + n.cc] && n.t !== 'sat' ? 1 - this.offFactor('c:' + n.cc) : 1) * (st.maint ? 0.1 : 1) * (inc && !jammed ? 1 - KINDS[inc.kind].k * hw : 1), cap: 1 + st.boost * 0.3 + st.racks * 0.1 + st.links * 0.04, jam: jammed ? hw * (inc.kind === 'ddos' ? 0.6 : 0.4) : 0, heat: inc?.kind === 'heat' ? 17 * hw : inc?.kind === 'fire' ? 40 * hw : 0, cool: st.cool, wear: st.wear }
+    const n = this.w.nodes[k], id = n.id, st = this.ns(id), off = this.s.offs[id], w = off ? off.w * this.offFactor(id) : 0, inc = this.busy.get(id), hw = inc ? this.hw(inc) : 0, jammed = inc && !inc.atk && (inc.kind === 'ddos' || inc.kind === 'viral' || inc.kind === 'overload')
+    const infected = this.infected.get(id) ?? 0, atk = inc?.atk ? courseOf(inc) : null
+    return { avail: (1 - infected * 0.4) * (1 - w) * (this.s.offs['c:' + n.cc] && n.t !== 'sat' ? 1 - this.offFactor('c:' + n.cc) : 1) * (st.maint ? 0.1 : 1) * (atk ? 1 - (inc!.atk!.acts.isolate ? 0.97 : KINDS[inc!.kind].k) * hw : inc && !jammed ? 1 - KINDS[inc.kind].k * hw : 1), cap: 1 + st.boost * 0.3 + st.racks * 0.1 + st.links * 0.04, jam: atk ? valueAt(atk, atk.mal, this.s.time) * 0.75 * (1 - this.shielded(id)) : jammed ? hw * 0.4 : 0, heat: inc?.kind === 'heat' ? 17 * hw : inc?.kind === 'fire' ? 40 * hw : 0, cool: st.cool, wear: st.wear }
   }
   private get busy(): Map<string, Incident> { if (this.busyFor !== this.s.incidents || this.busyN !== this.s.incidents.length) { this.busyFor = this.s.incidents; this.busyN = this.s.incidents.length; this.busyMap = new Map(this.s.incidents.map(i => [i.target, i])) } return this.busyMap }
+  /** Neighbours of attacked objects that are infected right now, and how strongly. */
+  get infected(): Map<string, number> {
+    const t = this.s.time; if (this.infAt === t && this.infN === this.s.incidents.length) return this.infMap; const m = new Map<string, number>(); this.infAt = t; this.infN = this.s.incidents.length
+    for (const i of this.s.incidents) if (i.atk) { const c = courseOf(i); if (t < c.clean) c.hits.forEach((x, k) => { if (x <= t) m.set(i.atk!.inf[k].id, Math.max(m.get(i.atk!.inf[k].id) ?? 0, 0.3 + 0.7 * valueAt(c, c.harm, t))) }) }
+    return (this.infMap = m)
+  }
+  /** How much of an attack the protective objects of the player nearby take away. */
+  shielded(id: string): number { const n = this.w.node(id); if (!n) return 0; let k = 0; for (const x of this.s.custom.nodes) if (x.mine?.preset === 'guard' && x.id !== id && this.isOn(x.id) && !this.incidentAt(x.id) && km(x.lat, x.lon, n.lat, n.lon) < GUARD_KM) k = Math.max(k, GUARD_K[x.mine.size]); return k }
+  private infAt = -1; private infN = -1; private infMap = new Map<string, number>()
   private busyFor: Incident[] | null = null; private busyN = -1; private busyMap = new Map<string, Incident>()
   /** Network traffic of the whole world, long-distance and local, Tbps. */
   worldTraffic() { let v = 0; for (const x of this.load.traffic) v += x; return v * MBPS_PER_USER * 1e-6 }
@@ -412,19 +466,9 @@ export class Sim {
     this.samples.push({ t: this.s.time, online: this.online, offline: this.totalOffline, tbps: this.worldTraffic(), lat: p ? l / p : 0, load: this.worldLoad() }); if (this.samples.length > 240) this.samples.shift()
   }
   private prune() { if (this.s.time - this.lastPrune < 6 * 3600000) return; this.lastPrune = this.s.time; this.journal.compact(); this.open.clear() }
-  private chatter() {
-    const bad = this.s.incidents.filter(i => i.impact.people * this.loss(i) > 20000)
-    if (bad.length && this.say() < 0.6) { const i = bad[Math.floor(this.say() * bad.length)], l = COMPLAINTS[i.kind]; this.addNews('user', l[Math.floor(this.say() * l.length)].replace('{o}', this.name(i.target)).replace('{p}', i.impact.by[0] ? inCountry(this.data.countries[i.impact.by[0][0]].cc, this.data.countries[i.impact.by[0][0]].name) : 'у нас'), NICKS[Math.floor(this.say() * NICKS.length)], i.id) }
-    else if (this.say() < 0.16) this.addNews('user', SMALLTALK[Math.floor(this.say() * SMALLTALK.length)], NICKS[Math.floor(this.say() * NICKS.length)])
-    const ev = this.s.worldEvents ? currentEvent(this.s.time) : null; if (ev && !this.s.news.some(n => n.kind === 'info' && n.text.startsWith(ev.name) && this.s.time - n.t < 6 * 3600000)) this.addNews('info', `${ev.name}: людей в сети заметно больше обычного.`)
-  }
 
   // ------------------------------------------------------------------ network
-  private refreshNet(real: number, paused: boolean) {
-    this.netAt += real
-    if (!(this.dirty && this.netAt > 250) && !(this.netAt > (paused ? 1e9 : 2500))) return
-    this.updateNet()
-  }
+  private refreshNet(real: number) { this.netAt += real; if ((this.dirty && this.netAt > 250) || this.netAt > 2500) this.updateNet() }
   updateNet(): NetResult {
     this.netAt = 0; this.dirty = false
     const w = this.w, E = w.edges.length, last = this.net.last
@@ -453,7 +497,7 @@ export class Sim {
     let running = s.incidents.filter(i => i.kind === 'overload').length, said = 0
     for (const [id, v, seg] of now.sort((a, b) => b[1] - a[1])) {
       if (this.incidentAt(id) || !this.isOn(id)) continue; let h = this.hot.get(id); if (!h) this.hot.set(id, (h = { since: t, warned: 0 }))
-      const hot = t - h.since; if (hot >= 10 * MIN && !h.warned && said < 2) { h.warned = t; said++; const text = `${this.label(id)}: загрузка ${Math.min(100, Math.round(v * 100))}%, скоро может начаться перегрузка`; this.addNews('info', text + '.'); this.emit({ e: 'warn', id, text }) }
+      const hot = t - h.since; if (hot >= 10 * MIN && !h.warned && said < 2) { h.warned = t; said++; const text = `${this.label(id)}: загрузка ${Math.min(100, Math.round(v * 100))}%, скоро может начаться перегрузка`; this.voice?.brief(`${this.label(id)} на пределе`, text + '.', id, undefined, 1); this.emit({ e: 'warn', id, text }) }
       if (hot >= 40 * MIN && running < 6 && this.rand() < Math.min(0.5, (v - 0.9) * 1.6)) { running++; const cable = this.w.cable(id); this.spawn({ id: this.newId(), at: t, kind: 'overload', target: id, seg: cable ? seg : -1, r: this.rand(), impact: this.impact('overload', id, seg) }) }
     }
   }
@@ -477,37 +521,44 @@ export class Sim {
   /** Chooses the incidents of the next two weeks in advance. The same list feeds the notifications, the open game and the world on return. */
   plan(realNow: number): PlannedIncident[] {
     const s = this.s
-    if (!(s.planEnd - s.time > 9 * DAY || (s.planEnd > s.time && s.queue.length > PLAN_MAX * 0.6)) && s.freq !== 'off' && !s.scenario) {
-      this.invalidate(); const fork = new ForkSim(this, structuredClone({ ...s, news: [], history: [], journal: [], old: {} })), out: PlannedIncident[] = []; fork.dry(s.time + PLAN_DAYS * DAY, out)
-      s.queue = out; s.nextId = fork.s.nextId; s.rng = fork.s.rng; s.nextAt = fork.s.nextAt; s.planEnd = fork.s.time
+    if (!(s.planEnd - s.time > 9 * DAY || (s.planEnd > s.time && s.queue.length > PLAN_MAX * 0.6)) && (s.freq !== 'off' || (s.atkFreq ?? 'real') !== 'off') && !s.scenario) {
+      this.invalidate(); const fork = new ForkSim(this, structuredClone({ ...s, talk: undefined, history: [], journal: [], old: {} })), out: PlannedIncident[] = []; fork.dry(s.time + PLAN_DAYS * DAY, out)
+      s.queue = out; s.nextId = fork.s.nextId; s.rng = fork.s.rng; s.nextAt = fork.s.nextAt; s.nextAtk = fork.s.nextAtk; s.planEnd = fork.s.time
     }
     s.savedAt = realNow; s.planId = `${s.seed.toString(36)}-${s.planEnd.toString(36)}-${s.nextId}`; return s.queue
   }
   protected dry(to: number, out: PlannedIncident[]) { this.run(to, { step: 3 * HOUR, out }) }
   /** true while the time the game was closed is being replayed */
   replaying = false
-  /** Replays the time the game was closed at normal speed, with the buttons pressed in notifications. */
-  resume(realNow: number, actions: NativeAction[]) {
-    const s = this.s; if (!s.savedAt) return { from: s.time, items: [] as HistoryItem[], spawned: 0 }
-    const from = s.time, shift = s.time - s.savedAt, target = Math.max(from, realNow + shift), mark = s.history.length ? s.history[s.history.length - 1].id : '', total = s.stats.total, span = target - from
-    const a = actions.map(x => ({ id: x.id, act: x.act, at: Math.max(from, x.at + shift) })).filter(x => x.at <= target).sort((x, y) => x.at - y.at)
+  /** The clock of the device was turned by hand: the whole world moves with it, and nobody gains or loses a minute. */
+  turned(skew: number) { const d = skew - (this.s.skew ?? 0); this.s.skew = skew; if (d) this.move(d) }
+  private move(d: number) { shiftWorld(this.s, this.metrics, d); this.lastPrune += d; if (this.loadAt) this.loadAt += d; this.netNext = this.recNext = 0; this.watched += d; for (const h of this.hot.values()) { h.since += d; if (h.warned) h.warned += d } if (this.undoStack) this.undoStack.at += d; for (const x of this.samples) x.t += d; this.open.clear(); this.sites.drop() }
+  /** Brings the world to the time of the device: lives through everything that happened while the game was closed. */
+  resume(now: number, actions: NativeAction[], skew = this.s.skew ?? 0) {
+    const s = this.s; now = Math.round(now)
+    // worlds of versions before 1.2 had a clock of their own; from now on they live by the clock of the device
+    if (s.savedAt && s.time !== s.savedAt) this.move(s.savedAt - s.time)
+    this.turned(skew); if (now < s.time) this.move(now - s.time); if (this.voice) this.voice.from = now - 12 * HOUR // the clock went back and nothing noticed it: nothing happens twice
+    const from = s.time, mark = s.history.length ? s.history[s.history.length - 1].id : '', total = s.stats.total, span = now - from
+    const a = actions.map(x => ({ id: x.id, act: x.act, at: Math.max(from, x.at) })).filter(x => x.at <= now).sort((x, y) => x.at - y.at)
     this.replaying = true; this.netStep = Math.max(HOUR, span / 24); this.netNext = this.recNext = 0; this.loadAt = 0
     // coarse at the beginning, then finer, so that the charts of the last hours and minutes have their usual detail
-    const part = (to: number, step: number) => { const t = Math.max(from, to); if (t <= s.time) return; const now = a.filter(x => x.at >= s.time && x.at < t); this.flowEvery = this.recEvery = step; this.run(t, { step, actions: now, each: () => this.away() }) }
-    part(target - 90 * MIN, clamp(span / 400, 5 * MIN, HOUR)); part(target - 10 * MIN, MIN); part(target, 10000)
-    for (const x of a) if (x.at >= target) { if (x.act === 'by') this.detour(x.id); else this.fix(x.id) }
+    const part = (to: number, step: number) => { const t = Math.max(from, to); if (t <= s.time) return; const due = a.filter(x => x.at >= s.time && x.at < t); this.flowEvery = this.recEvery = step; this.run(t, { step, actions: due, each: () => { this.away(); if (s.scenario && !s.scenario.done) this.tickScenario() } }) }
+    part(now - 90 * MIN, clamp(span / 110, 5 * MIN, 4 * HOUR)); part(now - 10 * MIN, 2 * MIN); part(now, 15000)
+    for (const x of a) if (x.at >= now) this.press(x)
     const cut = s.history.findIndex(h => h.id === mark)
-    this.replaying = false; s.savedAt = 0; this.updateNet(); this.flow(); this.checkAchievements(); this.watched = s.time
+    this.replaying = false; s.savedAt = 0; this.updateNet(); this.flow(); this.checkAchievements(); this.watched = s.time; this.prune()
     return { from, items: s.history.slice(cut + 1), spawned: s.stats.total - total }
   }
+  private press(a: NativeAction) { if (a.act === 'repel') this.defend(a.id, 'repel'); else if (a.act === 'by') this.detour(a.id); else this.fix(a.id) }
 
   // ------------------------------------------------------------------ player commands on objects
-  /** Orders work on an object. Every job takes a realistic time and can be fast-forwarded. */
-  private work(kind: Job['kind'], target: string, name: string, hours: [number, number], data: Record<string, unknown> = {}, key = '') {
+  /** Orders work on an object. Every job takes a realistic time. */
+  private work(kind: Job['kind'], target: string, name: string, hours: [number, number], data: Record<string, unknown> = {}, key = '', quiet = false) {
     if (this.s.jobs.some(j => j.kind === kind && j.target === target && (j.data.key ?? '') === key)) { this.emit({ e: 'toast', text: 'Эта работа уже идёт', tone: 'info' }); return null }
     const h = hash01(`${target}${kind}${key}${this.s.nextId}`), ms = Math.round((hours[0] + (hours[1] - hours[0]) * h) * 60) * MIN, n = this.w.node(target)
     const j: Job = { id: `w${this.s.nextId++}`, kind, target, name, at: this.s.time, end: this.s.time + ms, data: { ...data, key }, ...(n ? { lat: n.lat, lon: n.lon } : {}) }
-    this.s.jobs.push(j); this.emit({ e: 'toast', text: `${name}: готово примерно через ${duration(ms)}`, tone: 'info' }); return j
+    this.s.jobs.push(j); if (!quiet) this.emit({ e: 'toast', text: `${name}: готово примерно через ${duration(ms)}`, tone: 'info' }); return j
   }
   private finish(j: Job) {
     const id = j.target, d = j.data as Record<string, never>, n = this.w.node(id), c = this.w.cable(id)
@@ -515,6 +566,7 @@ export class Sim {
     if (j.kind === 'bulk') { this.doBulk(d.action, d.filter); return }
     if (!n && !c) return
     if (j.kind === 'level') { const k = d.key as 'boost' | 'shield' | 'cool'; if (c) { if (k !== 'cool') this.setCable(id, { [k]: Math.min(3, this.cs(id)[k] + 1) }) } else this.setNode(id, { [k]: Math.min(3, this.ns(id)[k] + 1) }) }
+    else if (j.kind === 'guard') { this.setNode(id, { def: { ...this.ns(id).def, [d.key]: true } }); this.invalidate() }
     else if (j.kind === 'adjust') this.setNode(id, { [d.key]: d.to })
     else if (j.kind === 'service') { if (c) this.setCable(id, { wear: 0.02 }); else this.setNode(id, { wear: 0.02 }) }
     else if (j.kind === 'restart') this.setNode(id, { wear: Math.max(0.02, this.ns(id).wear - 0.05) })
@@ -583,7 +635,7 @@ export class Sim {
     const k = this.w.nodeIdx.get(id)!, n = this.w.nodes[k], L = this.load, st = this.ns(id), inc = this.incidentAt(id), x = this.nodeInput(k), cpu = L.cpu[k], temp = L.temp[k], h = hash01(id + 'm'), c = this.w.siteCountry[n.s], hour = c >= 0 ? localHour(this.data.countries[c], this.s.time) : 12
     const backup = n.t === 'cloud' || n.t === 'dc' ? Math.max(0, 1 - Math.abs(hour - 3) / 2) : 0 // copies are made between one and five at night
     const on = x.avail > 0.001 && L.load[k] > 0, dark = inc?.kind === 'power' && this.hw(inc) > 0.4, cooling = 0.18 + Math.max(0, temp - 26) * 0.012 + st.cool * 0.02
-    const net = on ? clamp(cpu * 0.82 + backup * 0.22 + (inc?.kind === 'ddos' ? this.hw(inc) * 0.25 : 0), 0, 1) : 0, peak = n.t === 'ix' ? (n.tb ?? 1) / 0.72 : (n.srv * (n.t === 'cdn' ? 6 : 1.1)) / 1000
+    const net = on ? clamp(cpu * 0.82 + backup * 0.22 + (inc?.atk ? valueAt(courseOf(inc), courseOf(inc).mal, this.s.time) * 0.4 : 0), 0, 1) : 0, peak = n.t === 'ix' ? (n.tb ?? 1) / 0.72 : (n.srv * (n.t === 'cdn' ? 6 : 1.1)) / 1000
     return { load: cpu, asked: L.load[k], cpu, mem: on ? clamp(0.32 + h * 0.18 + cpu * 0.42, 0, 1) : 0, disk: on ? clamp(0.12 + cpu * 0.4 + backup * 0.42 + (inc?.kind === 'disk' ? this.hw(inc) * 0.4 : 0), 0, 1) : 0, net, store: clamp(0.35 + h * 0.45 - st.racks * 0.02, 0.05, 1), rps: n.srv * x.avail * x.cap * cpu * (n.t === 'dns' ? 9000 : n.t === 'cdn' ? 2200 : 650), users: L.users[k], temp, tbps: peak * net * x.cap, peakTbps: peak * x.cap, cut: this.cutShare(id), power: !on || dark ? 0 : 1, mw: +((n.srv * 0.00042 + 0.02) * (on ? (0.42 + cpu * 0.58) * (1.04 + cooling) : 0.03)).toFixed(3), usual: L.normal(k, this.s.time), hw: inc ? this.hw(inc) : 0 }
   }
   services() {
@@ -602,14 +654,14 @@ export class Sim {
     if (b[key]) { if (b[key].up) { delete b[key].up; this.sites.drop() } return }
     const name = f ? `${APPS[i].name}: ${this.fnName(key)}` : APPS[i].name, j = `m${this.s.nextId++}`; b[key] = { at: this.s.time, j }; this.sites.drop(); const e = this.sites.model.app(i, this.sites.model.health([{ id: 'a:' + key, kind: 'break', k: 1, hit: [] }]), this.s.time).e
     this.s.journal.push({ i: j, t: 'a:' + key, k: 'off', a: this.s.time, b: 0, w: 1, m: 1, eff: 0, h: [], ws: 0, c: [], p: 0, n: f ? `Функция сломана вручную: ${name}` : `Сайт сломан вручную: ${name}`, ap: [[i, Math.min(1, round4(e))]] })
-    this.addNews('bad', f ? `${name} не работает: её сломали в режиме «Хаос».` : `${name} не работает: его сломали в режиме «Хаос».`)
+    this.voice?.brief(`${name}: ${f ? 'функция сломана' : 'сайт не работает'}`, 'Его сломали нарочно, в режиме «Хаос». Починить можно на экране сайта.'.replace('Его', f ? 'Её' : 'Его'), 'a:' + a)
   }
   fnName(key: string) { const [a, f] = key.split(':'), d = APPS.find(x => x.id === a); return d ? fnsOf(d).find(x => x.id === f)?.name ?? '' : '' }
   /** Mending takes a while and people come back gradually. */
   mendSite(key: string) { const x = this.s.breaks?.[key]; if (!x || x.up) return; const ms = this.sites.repairMs(key); x.up = { a: this.s.time, b: this.s.time + ms }; this.emit({ e: 'toast', text: `Чиним. Всё заработает примерно через ${duration(Math.ceil(ms / MIN) * MIN)}`, tone: 'ok' }) }
   private healed(key: string) {
     const x = this.s.breaks![key], e = this.entry(x.j), [a] = key.split(':'), name = APPS.find(y => y.id === a)?.name ?? a; if (e) e.b = this.s.time; delete this.s.breaks![key]
-    this.addNews('good', `${name}: ${key.includes(':') ? `функция «${this.fnName(key)}» снова работает` : 'сайт снова работает'}.`); this.emit({ e: 'job', id: 'a:' + a, text: `${name} снова работает` })
+    this.voice?.brief(`${name} снова в строю`, key.includes(':') ? `Функция «${this.fnName(key)}» снова работает.` : 'Сайт открывается, люди возвращаются.', 'a:' + a); this.emit({ e: 'job', id: 'a:' + a, text: `${name} снова работает` })
   }
   /** Shares of the sites for objects that were just switched off together. */
   private noteSites(ids: string[]) { const l = ids.filter(id => this.s.offs[id]); if (!l.length) return; const m = this.sites.splitOffs(l); for (const [id, ap] of m) { const e = this.entry(this.s.offs[id].j); if (e && ap.length) e.ap = ap } }
@@ -649,7 +701,7 @@ export class Sim {
   }
   /** Switching on takes a realistic time: minutes for a server, up to two hours for a large region. */
   bootMs(id: string, key?: string) {
-    const h = hash01(id + (key ?? '') + this.s.time), n = this.w.node(id), [a, b] = key ? [[20, 40], [8, 18], [5, 12]][key.split('.').length - 1] : id.startsWith('c:') ? [60, 110] : this.w.cable(id) ? [10, 25] : n && (n.t === 'cloud' || n.t === 'dc') ? [30 + 12 * Math.max(0, Math.log10(n.srv) - 3), 60 + 14 * Math.max(0, Math.log10(n.srv) - 3)] : n?.t === 'sat' ? [30, 60] : [10, 35]
+    const h = hash01(id + (key ?? '') + this.s.time), n = this.w.node(id), [a, b] = n?.mine ? [1, 3] : key ? [[20, 40], [8, 18], [5, 12]][key.split('.').length - 1] : id.startsWith('c:') ? [60, 110] : this.w.cable(id) ? [10, 25] : n && (n.t === 'cloud' || n.t === 'dc') ? [30 + 12 * Math.max(0, Math.log10(n.srv) - 3), 60 + 14 * Math.max(0, Math.log10(n.srv) - 3)] : n?.t === 'sat' ? [30, 60] : [10, 35]
     return Math.round((a + (b - a) * h) * MIN)
   }
   private startUp(id: string, ms: number, cut: string[] | undefined, rel: number) { const o = this.s.offs[id]; if (!o) return; const old = o.up, b = Math.max(this.s.time + ms, old?.b ?? 0); o.up = { a: old ? old.a : this.s.time, b, cut, rel }; this.booting = true }
@@ -733,11 +785,39 @@ export class Sim {
     this.services().forEach((x, k) => put('s:' + x.id, L.svc[k], x.health * 1000, L.svcUsers[k] / 4e9))
     for (const id of M.ids) if (id.startsWith('p:')) { const g = L.groupLoad(id.slice(2)); put(id, g.load, g.temp, Math.min(2, g.users / 1e9)) }
     this.sites.now().forEach((x, i) => put('a:' + APPS[i].id, x.e, x.t, x.users / Math.max(1, APPS[i].mau * 6e4))); this.sites.now().forEach((x, i) => put('h:' + APPS[i].id, x.want ? x.hurt / x.want : 0, x.want / Math.max(1, APPS[i].mau * 6e4), 0))
+    if (this.voice) { this.voice.feel(); const q = this.s.talk!; C.forEach((c, i) => put('m:c:' + c.cc, q.mood[i] / 100, q.trust[i], 0)); APPS.forEach((a, i) => put('m:a:' + a.id, q.moodA[i] / 100, q.trustA[i], 0)); put('m:world', this.voice.worldMood() / 100, this.s.trust, 0) }
     M.record(this.s.time, v, [this.online, this.totalOffline, this.worldTraffic(), l / Math.max(1, this.totalDemand), this.worldLoad(), this.serversDown])
   }
 
   // ------------------------------------------------------------------ building
-  private rebuild() { this.w = new World(this.data, this.s.custom); this.sites.model.w = this.w; this.sites.drop(); this.load = new LoadModel(this.w); this.loadAt = 0; this.net = this.newNet(); this.journal = new Journal(this.s, this.w); for (const id of this.entityIds()) this.metrics.addId(id); this.recomputeOffs(); this.flow(); this.updateNet() }
+  /** Only small objects changed: the network and everything measured so far stay. */
+  private refit() { this.w = new World(this.data, this.s.custom); this.sites.model.w = this.w; this.sites.drop(); this.load = new LoadModel(this.w, this.load); this.net.w = this.w; this.journal = new Journal(this.s, this.w); for (const n of this.s.custom.nodes) this.metrics.addId(n.id); this.metrics.addId('p:mine'); this.s.rev = (this.s.rev ?? 0) + 1; this.recomputeOffs(); if (this.voice) { this.loadAt = 0; this.flow(); this.updateNet() } }
+  /** Puts a small object anywhere: it works at once. */
+  place(o: { preset: Preset; size: 0 | 1 | 2; lat: number; lon: number; name?: string }): string {
+    const own = this.s.custom.nodes.filter(n => n.mine); if (own.length >= MINE_MAX) { this.emit({ e: 'toast', text: `Больше ${MINE_MAX} своих объектов поставить нельзя`, tone: 'bad' }); return '' }
+    const at = spot(this.w, o.lat, o.lon), same = own.filter(n => n.mine!.preset === o.preset).length, id = `my:${this.s.nextId++}`, name = o.name?.trim().slice(0, 40) || `${PRESETS[o.preset].name} ${at.far < 45 ? at.place : same + 1}`
+    this.s.custom.nodes.push({ id, t: 'dc', p: 'custom', code: PRESETS[o.preset].name, name, city: at.place, cc: at.cc, s: at.s, lat: o.lat, lon: o.lon, dx: 0, dy: 0, srv: SIZES[o.size].srv, custom: true, mine: { preset: o.preset, size: o.size, link: at.link, at: this.s.time, place: at.place, power: at.link === 'sat' ? 'sun' : 'grid' } })
+    this.setNode(id, { wear: 0.02, sw: SW.length - 1, staff: 1, gens: 0, redun: 1 }); this.invalidate(); this.refit(); this.s.stats.built++; this.s.stats.spent += [0.01, 0.4, 0.8][o.size]
+    const n = this.w.node(id)!; if (own.filter(x => this.s.time - x.mine!.at < HOUR).length < 3) this.voice?.mine(n)
+    this.emit({ e: 'toast', text: `«${name}» уже работает. Связь: ${at.link === 'sat' ? 'через спутник' : at.far < 45 ? at.place : `кабель до ${this.w.sites[at.s].name}, ${Math.round(at.far)} км`}`, tone: 'ok' }); this.emit({ e: 'built', id }); return id
+  }
+  /** Moving, resizing and renaming are immediate as well. */
+  alter(id: string, o: { lat?: number; lon?: number; size?: 0 | 1 | 2; name?: string; preset?: Preset }) {
+    const k = this.s.custom.nodes.findIndex(n => n.id === id && n.mine); if (k < 0) return; const n = { ...this.s.custom.nodes[k], mine: { ...this.s.custom.nodes[k].mine! } }
+    if (o.lat !== undefined && o.lon !== undefined) { const at = spot(this.w, o.lat, o.lon); Object.assign(n, { lat: o.lat, lon: o.lon, s: at.s, cc: at.cc, city: at.place }); Object.assign(n.mine, { link: at.link, place: at.place, power: at.link === 'sat' ? 'sun' : 'grid' }) }
+    if (o.size !== undefined) { n.mine.size = o.size; n.srv = SIZES[o.size].srv } if (o.preset) { n.mine.preset = o.preset; n.code = PRESETS[o.preset].name } if (o.name?.trim()) n.name = o.name.trim().slice(0, 40)
+    this.s.custom.nodes[k] = n; this.invalidate(); this.refit(); this.emit({ e: 'toast', text: o.lat !== undefined ? `«${n.name}» переехал и уже работает` : o.size !== undefined ? `Теперь это ${SIZES[o.size].name.toLowerCase()}, работает сразу` : 'Готово', tone: 'ok' })
+  }
+  /** List of own objects with what they do right now. */
+  mine() {
+    return this.s.custom.nodes.filter(n => n.mine).map(n => { const k = this.w.nodeIdx.get(n.id)!, L = this.load, inc = this.incidentAt(n.id), m = L.mine.find(x => x.i === k); return { id: n.id, name: n.name, preset: n.mine!.preset, size: n.mine!.size, link: n.mine!.link, power: n.mine!.power, place: n.mine!.place, on: this.isOn(n.id), off: this.s.offs[n.id]?.up?.b ?? 0, load: L.cpu[k], users: L.users[k], room: room(n.mine!), temp: L.temp[k], uptime: this.journal.stats(n.id).uptime, inc: inc?.id ?? '', atk: !!inc?.atk, near: (m?.near ?? []).slice(0, 4).map(([j]) => ({ id: this.w.nodes[j].id, name: this.w.nodes[j].name, load: L.cpu[j], relief: L.relief[j] })) } })
+  }
+  /** What an own object gives to the people right next to it: opening times of its sites without it and with it. */
+  nearby(id: string) {
+    const n = this.w.node(id); if (!n?.mine) return []; const c = this.data.countries.findIndex(x => x.cc === n.cc), p = PRESETS[n.mine.preset], L = this.load, k = this.w.nodeIdx.get(id)!, up = this.nodeInput(k).avail > 0.3, busy = Math.min(1, L.load[k]), gain = up ? (n.mine.preset === 'dns' ? 0.06 : n.mine.link === 'sat' ? 0.06 : 0.38) * (busy > 0.92 ? 0.4 : 1) : 0
+    return APPS.map((a, i) => ({ a, i, w: c < 0 ? 0 : this.sites.model.want(i, c, this.s.time) })).filter(x => p.kinds.includes(x.a.kind) && x.w > 0).sort((a, b) => b.w - a.w).slice(0, 5).map(({ a, i }) => { const x = this.sites.now()[i]; return { id: 'a:' + a.id, name: a.name, before: x.ms[c], now: x.ms[c] * (1 - gain), st: x.st[c], ok: 1 - x.err[c] } })
+  }
+  private rebuild() { this.s.rev = (this.s.rev ?? 0) + 1; this.w = new World(this.data, this.s.custom); this.sites.model.w = this.w; this.sites.drop(); this.load = new LoadModel(this.w); this.loadAt = 0; this.net = this.newNet(); this.journal = new Journal(this.s, this.w); for (const id of this.entityIds()) this.metrics.addId(id); this.recomputeOffs(); this.flow(); this.updateNet() }
   private addSite(name: string, cc: string, lat: number, lon: number) {
     const S = this.w.sites.concat(), near = S.map((s, i) => [km(s.lat, s.lon, lat, lon), i]).sort((a, b) => a[0] - b[0])
     if (near[0][0] < 40) return near[0][1]
@@ -745,10 +825,10 @@ export class Sim {
     for (const [d, i] of near.slice(0, 2)) if (d < 3000) this.s.custom.land.push([idx, i, Math.round(d)])
     return idx
   }
-  /** A large project with real stages. It takes years, like in life; the player can fast-forward. */
+  /** A large project with real stages. It takes years, like in life. */
   private project(kind: 'dc' | 'cable' | 'sats', name: string, years: [number, number], scale: number, stages: [string, number][], data: Record<string, unknown>, where: Partial<Job>) {
     const h = hash01(name + this.s.nextId), total = Math.round((years[0] + (years[1] - years[0]) * clamp(scale * 0.75 + h * 0.25, 0, 1)) * 365) * DAY, id = `w${this.s.nextId++}`
-    this.s.jobs.push({ id, kind, target: '', name, at: this.s.time, end: this.s.time + total, stages: stages.map(([n, k], i) => ({ id: `${i}`, name: n, est: total * k, ms: total * k })), data, ...where }); this.addNews('info', `Начата стройка: «${name}». Готово примерно через ${duration(total)}.`); this.emit({ e: 'toast', text: `Стройка началась, готово примерно через ${duration(total)}`, tone: 'ok' }); return id
+    this.s.jobs.push({ id, kind, target: '', name, at: this.s.time, end: this.s.time + total, stages: stages.map(([n, k], i) => ({ id: `${i}`, name: n, est: total * k, ms: total * k })), data, ...where }); this.voice?.brief(`Начата стройка: «${name}»`, `Работы займут примерно ${duration(total)}.`, '', { lat: where.lat ?? 0, lon: where.lon ?? 0 }); this.emit({ e: 'toast', text: `Стройка началась, готово примерно через ${duration(total)}`, tone: 'ok' }); return id
   }
   buildDc(name: string, city: string, cc: string, lat: number, lon: number, servers: number) { return this.project('dc', name, [1, 3], Math.log10(Math.max(1000, servers) / 1000) / 2.3, [['Участок и разрешения', 0.2], ['Фундамент и стены', 0.3], ['Электричество и охлаждение', 0.3], ['Монтаж серверов', 0.15], ['Проверка', 0.05]], { name, city, cc, lat, lon, servers }, { lat, lon }) }
   buildCable(name: string, a: { id?: string; s: number }, b: { id?: string; s: number }, pts: number[], length: number) { return this.project('cable', name, [2, 4], length / 14000, [['Изучаем дно', 0.2], ['Разрешения стран', 0.3], ['Завод делает кабель', 0.25], ['Судно укладывает кабель', 0.2], ['Проверка', 0.05]], { name, a, b, length }, { p: pts, lat: pts[0] / 100, lon: pts[1] / 100 }) }
@@ -766,18 +846,18 @@ export class Sim {
   }
   private addSats(j: Job) { const id = `sat:${this.s.nextId++}`; this.s.custom.sats.push({ id, name: j.name, at: this.s.time, n: 60 }); this.done(id, 95, `На орбиту вышли 60 спутников «${j.name}». Удалённые места теперь лучше защищены от обрывов.`) }
   cancelJob(id: string) { this.s.jobs = this.s.jobs.filter(j => j.id !== id) }
-  private done(id: string, cost: number, text: string) { this.s.stats.built++; this.s.stats.spent += cost; this.s.trust = Math.min(100, this.s.trust + 1); this.rebuild(); this.addNews('good', text); this.emit({ e: 'built', id }); this.emit({ e: 'toast', text: 'Построено!', tone: 'ok' }) }
+  private done(id: string, cost: number, text: string) { this.s.stats.built++; this.s.stats.spent += cost; this.rebuild(); this.voice?.brief(text.split('.')[0], text, id); this.emit({ e: 'built', id }); this.emit({ e: 'toast', text: 'Построено!', tone: 'ok' }) }
   removeCustom(id: string) {
     this.invalidate()
-    const c = this.s.custom; c.nodes = c.nodes.filter(n => n.id !== id); c.cables = c.cables.filter(n => n.id !== id); c.sats = c.sats.filter(n => n.id !== id)
-    this.s.incidents = this.s.incidents.filter(i => i.target !== id); this.s.fav = this.s.fav.filter(f => f !== id); delete this.s.nodes[id]; delete this.s.cables[id]; delete this.s.offs[id]; this.s.journal = this.s.journal.filter(e => e.t !== id); this.rebuild()
+    const c = this.s.custom, small = !!c.nodes.find(n => n.id === id)?.mine; c.nodes = c.nodes.filter(n => n.id !== id); c.cables = c.cables.filter(n => n.id !== id); c.sats = c.sats.filter(n => n.id !== id)
+    this.s.incidents = this.s.incidents.filter(i => i.target !== id); this.s.fav = this.s.fav.filter(f => f !== id); delete this.s.nodes[id]; delete this.s.cables[id]; delete this.s.offs[id]; this.s.journal = this.s.journal.filter(e => e.t !== id); this.s.jobs = this.s.jobs.filter(j => j.target !== id); if (id.startsWith('my:') && small) this.refit(); else this.rebuild()
   }
 
   // ------------------------------------------------------------------ goals
   private checkAchievements() { if (!this.s.sandbox && !this.s.scenario?.done) return; for (const a of ACHIEVEMENTS) if (!this.s.ach[a.id] && a.check(this)) { this.s.ach[a.id] = this.s.time; this.emit({ e: 'ach', id: a.id }) } }
   startScenario(id: string) {
     const d = SCENARIOS.find(x => x.id === id)!; this.s.scenario = { id, step: 0, from: this.s.time, left: d.limit * HOUR, score: 0, peak: 0, fixed: 0, goal: 0 }
-    this.s.nextAt = Infinity; this.s.speed = 60; d.setup(this); this.updateNet(); this.recount()
+    this.s.nextAt = this.s.nextAtk = Infinity; d.setup(this); this.updateNet(); this.recount()
   }
   private tickScenario() {
     const r = this.s.scenario!, d = SCENARIOS.find(x => x.id === r.id)!, passed = this.s.time - r.from
@@ -801,7 +881,6 @@ class ForkSim extends Sim {
   override updateNet() { return this.net.last! }
 }
 type Prev = Record<string, { on: boolean; cut?: string[]; off: ManualOff | null }>
-const bgQuiet = (i: Incident) => i.impact.people < 100000 || i.bk < 0.6
 const k_last = (s: Stage[]) => s.length - 1
 const round4 = (v: number) => Math.round(v * 1e4) / 1e4
 export const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))

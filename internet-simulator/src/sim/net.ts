@@ -37,7 +37,7 @@ export class Network {
   private landCap: Float32Array | null = null
   last: NetResult | null = null
   /** ordinary flows at eight moments of the day, for "usual at this hour" */ usual: Float32Array[] = []
-  constructor(private w: World, private typical: Float64Array[]) {
+  constructor(public w: World, private typical: Float64Array[]) {
     const S = w.sites.length
     this.demandSite = new Float64Array(S); this.dist = new Float64Array(S); this.prev = new Int32Array(S); this.done = new Uint8Array(S)
     const { adj, edges } = this.w, at = (this.adjAt = new Int32Array(S + 1)); for (let s = 0; s < S; s++) at[s + 1] = at[s] + adj[s].length

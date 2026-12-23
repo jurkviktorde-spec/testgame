@@ -31,6 +31,15 @@ export class Metrics {
     if (T.n && T.cur >= 0) { const k = T.cur % T.len, o = k * this.cap * CH; T.stamp[k] = T.cur; for (let i = 0; i < T.acc.length; i++) T.buf[o + i] = Math.max(0, Math.min(65535, Math.round((T.acc[i] / T.n) * SCALE[i % CH]))); for (let i = 0; i < WCH; i++) T.world[k * WCH + i] = T.wacc[i] / T.n }
     T.acc.fill(0); T.wacc.fill(0); T.n = 0
   }
+  /** Moves the whole record in time, bucket by bucket. */
+  shift(d: number) {
+    for (const T of this.tiers) {
+      const k = Math.round(d / T.step); if (!k) continue; const stamp = T.stamp, buf = T.buf, world = T.world, n = this.cap * CH
+      T.stamp = new Float64Array(T.len).fill(-1); T.buf = new Uint16Array(buf.length); T.world = new Float32Array(world.length)
+      stamp.forEach((s, i) => { if (s < 0 || s + k < 0) return; const j = (s + k) % T.len; T.stamp[j] = s + k; T.buf.set(buf.subarray(i * n, (i + 1) * n), j * n); T.world.set(world.subarray(i * WCH, (i + 1) * WCH), j * WCH) })
+      if (T.cur >= 0) T.cur += k
+    }
+  }
   pickTier(span: number) { return Math.max(0, TIERS.findIndex(t => t.step * t.len >= span * 1.02 && span / t.step <= 420)) }
   /** Series for an entity (metric 0..2) or for the world (id "world", metric 0..5). Missing buckets are simply absent. */
   series(id: string, metric: number, from: number, to: number): Point[] {

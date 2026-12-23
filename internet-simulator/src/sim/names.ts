@@ -5,7 +5,7 @@ const IN: Record<string, string> = {
 export const inCountry = (cc: string, name: string) => IN[cc] ?? `(${name})`
 export const inCountryCap = (cc: string, name: string) => { const s = IN[cc]; return s ? s[0].toUpperCase() + s.slice(1) : name }
 
-export const PROVIDERS: Record<string, string> = { aws: 'AWS', gcp: 'Google Cloud', azure: 'Microsoft Azure', oracle: 'Oracle Cloud', alibaba: 'Alibaba Cloud', hetzner: 'Hetzner', ovh: 'OVHcloud', google: 'Google', meta: 'Meta', microsoft: 'Microsoft', apple: 'Apple', cloudflare: 'Cloudflare', akamai: 'Akamai', fastly: 'Fastly', custom: 'Мои дата-центры', sat: 'Спутники', ix: 'Точки обмена', dns: 'Корневые DNS', net: 'Магистральные операторы', land: 'Посадочные станции' }
+export const PROVIDERS: Record<string, string> = { aws: 'AWS', gcp: 'Google Cloud', azure: 'Microsoft Azure', oracle: 'Oracle Cloud', alibaba: 'Alibaba Cloud', hetzner: 'Hetzner', ovh: 'OVHcloud', google: 'Google', meta: 'Meta', microsoft: 'Microsoft', apple: 'Apple', cloudflare: 'Cloudflare', akamai: 'Akamai', fastly: 'Fastly', mine: 'Мои серверы', custom: 'Мои дата-центры', sat: 'Спутники', ix: 'Точки обмена', dns: 'Корневые DNS', net: 'Магистральные операторы', land: 'Посадочные станции' }
 export const TYPE_NAME: Record<string, string> = { cloud: 'Облачный регион', dc: 'Дата-центр', ix: 'Точка обмена трафиком', cdn: 'Узел CDN', dns: 'Корневой DNS-сервер', net: 'Магистральный оператор', land: 'Посадочная станция кабеля', sat: 'Спутниковая группировка' }
 export const TYPE_HINT: Record<string, string> = {
   cloud: 'Здесь крупные группы серверов, на которых работают тысячи сайтов и приложений.', dc: 'Собственный дата-центр компании для её сервисов.', ix: 'Здесь сети обмениваются трафиком напрямую, без посредников.',
@@ -14,4 +14,4 @@ export const TYPE_HINT: Record<string, string> = {
 export const SW = ['1.0', '1.1', '1.2', '2.0', '2.1', '2.2', '3.0', '3.1', '3.2', '4.0', '4.1', '4.2', '5.0']
 
 /** Provider group of a node: root DNS letters, exchanges, operators and landing stations count as one group each. */
-export const groupOf = (n: { t: string; p: string }) => (n.t === 'dns' || n.t === 'ix' || n.t === 'net' || n.t === 'land' || n.t === 'sat' ? n.t : n.p)
+export const groupOf = (n: { t: string; p: string; mine?: unknown }) => (n.mine ? 'mine' : n.t === 'dns' || n.t === 'ix' || n.t === 'net' || n.t === 'land' || n.t === 'sat' ? n.t : n.p)

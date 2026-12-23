@@ -28,8 +28,9 @@ export class Sites {
   // ------------------------------------------------------------------ what is wrong right now
   /** The trouble that an incident causes; `k` is the share of it that is still felt. */
   ofIncident(i: Incident, k: number): Trouble {
-    const sim = this.sim, n = sim.w.nodeIdx.get(i.target), t: Trouble = { id: i.target, kind: i.kind, inc: i.id, k, hit: [] }, node = n === undefined ? null : sim.w.nodes[n], jam = i.kind === 'ddos' || i.kind === 'viral' || i.kind === 'overload'
-    if (n !== undefined) t.hit.push([n, ...AppModel.effect(i.kind, k)])
+    const sim = this.sim, n = sim.w.nodeIdx.get(i.target), t: Trouble = { id: i.target, kind: i.kind, inc: i.id, k, hit: [] }, node = n === undefined ? null : sim.w.nodes[n], jam = i.kind === 'ddos' || i.kind === 'botnet' || i.kind === 'viral' || i.kind === 'overload'
+    if (n !== undefined) t.hit.push([n, ...(i.atk?.acts.isolate && sim.hw(i) > 0.9 ? [0.97, 0.3] as [number, number] : AppModel.effect(i.kind, k))])
+    if (i.atk) for (const x of i.atk.inf) { const q = sim.w.nodeIdx.get(x.id), v = k >= 1 ? 1 : sim.infected.get(x.id) ?? 0; if (q !== undefined && v) t.hit.push([q, ...AppModel.effect(i.kind, v * k * 0.5)]) }
     if (!node || NETLIKE.has(node.t)) { const C = sim.w.data.countries, soft = node?.t === 'ix' ? 0.6 : 1; t.by = i.impact.by.map(([c, p]) => [c, Math.min(0.95, (p / Math.max(1, onlineDemand(C[c], i.at))) * (jam ? 0.4 : 1) * soft)]); t.sea = !node; t.slow = jam ? 8 : SLOW[node?.t ?? 'cable'] ?? 4 }
     return t
   }
@@ -67,11 +68,10 @@ export class Sites {
 
   // ------------------------------------------------------------------ the current state
   private fresh() {
-    // the hours the game was closed are replayed at once: five-minute steps are enough for the charts
-    if (this.sim.replaying && Math.abs(Math.floor(this.sim.s.time / 60000) - this.minute) < 5) return
+    // the hours the game was closed are replayed at once: rarer steps are enough for the charts
+    if (this.sim.replaying && Math.abs(Math.floor(this.sim.s.time / 60000) - this.minute) < Math.max(5, this.sim.flowEvery >= 3600000 ? this.sim.flowEvery / 32000 : 0)) return
     const t = this.sim.s.time, l = this.troubles(), sig = l.map(x => `${x.id}${x.kind}${round3(x.k)}${x.ids && x.kind === 'off' ? round3(x.hit.reduce((a, h) => a + h[1], 0)) + ',' + x.ids.length : ''}${x.kind === 'load' ? x.hit[0][2].toFixed(2) : ''}${x.kind === 'jam' ? x.by!.reduce((a, b) => a + b[0] * 7 + b[1], 0).toFixed(1) : ''}`).join('|') + (l.some(x => x.by && x.kind === 'off') ? l.reduce((a, x) => a + (x.by?.reduce((p, b) => p + b[1], 0) ?? 0), 0).toFixed(2) : ''), minute = Math.round(t / 60000)
-    // people come and go slowly: while nothing breaks, a fast world looks at them every five minutes
-    if (sig === this.sig && Math.abs(minute - this.minute) < (this.sim.s.speed > 60 || this.sim.skip ? 5 : 1)) return
+    if (sig === this.sig && Math.abs(minute - this.minute) < 1) return
     const same = sig === this.sig, m = this.model; this.minute = minute; this.sig = sig; this.list = l; if (!same) this.hp = m.health(l)
     this.states = APPS.map((_, i) => m.app(i, this.hp, t, undefined, same ? { keep: this.states[i] } : {}))
   }
@@ -125,7 +125,7 @@ export class Sites {
       case 'overload': return n ? `${L} слишком большая нагрузка` : `перегружен кабель ${nm}`
       case 'power': return `${L} пропало электричество`; case 'heat': return `${L} перегрелось оборудование`; case 'fire': return `${L} пожар`; case 'flood': return `${L} потоп`
       case 'dig': return `${L} перебит кабель`; case 'bgp': return `${L} ошибка маршрутов, данные идут не туда`; case 'cert': return `${L} истёк сертификат безопасности`; case 'update': return `${L} неудачно обновили программы`
-      case 'dns': return `${L} не отвечает DNS: адреса не находятся, хотя серверы работают`; case 'ddos': return `${L} атака ботов`; case 'disk': return `${L} отказали диски`; case 'viral': return `${L} наплыв людей`
+      case 'dns': return `${L} не отвечает DNS: адреса не находятся, хотя серверы работают`; case 'ddos': return `${L} атака ботов`; case 'botnet': return `${L} нападение ботнета`; case 'ransom': return `${L} вирус-вымогатель запер файлы`; case 'hack': return `${L} хозяйничают взломщики`; case 'theft': return `${L} крадут данные`; case 'hijack': return `${L} перехватили маршруты, данные идут не туда`; case 'spoof': return `${L} подменили адреса сайтов`; case 'phish': return `${L} чужие вошли с украденными паролями`; case 'supply': return `${L} заражённое обновление`; case 'disk': return `${L} отказали диски`; case 'viral': return `${L} наплыв людей`
     }
   }
   /** Real causes of the present state, the strongest first. Each one is measured by what it does on its own. */

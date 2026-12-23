@@ -44,7 +44,7 @@ export class World {
 
   private computeServe() {
     const C = this.data.countries, sum = new Float64Array(C.length), list: number[] = []
-    this.nodes.forEach((n, i) => { if (n.t === 'cloud' || n.t === 'dc') { list.push(i); this.serve.set(i, new Float32Array(C.length)) } })
+    this.nodes.forEach((n, i) => { if (n.t === 'cloud' || n.t === 'dc') { if (!n.mine) list.push(i); this.serve.set(i, new Float32Array(C.length)) } })
     for (const i of list) {
       const n = this.nodes[i], w = this.serve.get(i)!
       for (let c = 0; c < C.length; c++) { w[c] = (n.srv / 1000) ** 0.7 * (Math.exp(-km(n.lat, n.lon, C[c].lat, C[c].lon) / 1700) + 0.03) * (C[c].cc === 'CN' && n.cc !== 'CN' ? 0.05 : 1) /* people in China mostly use services hosted at home */; sum[c] += w[c] }

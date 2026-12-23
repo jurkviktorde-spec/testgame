@@ -34,7 +34,7 @@ interface PoolState { near: Float32Array; ok: number; rn: Float32Array; rf: Floa
 export interface AppState { err: Float32Array; ms: Float32Array; st: Uint8Array; world: Status; e: number /* share of failed requests, weighted by people */; t: number /* average time to open, ms */; users: number /* people for whom it works right now */; want: number /* people who would be there on an ordinary day */; hurt: number /* people who notice a problem */; bad: number /* countries with any problem */; slowC: number; partC: number; downC: number }
 export interface FnValue { id: string; name: string; u: FnDef['u']; err: number; v: number; st: Status; txt: string }
 
-const EFFECT: Partial<Record<Trouble['kind'], [err: number, slow: number]>> = { heat: [0.6, 1.4], disk: [0.7, 1.2], ddos: [0.45, 2.4], viral: [0.4, 2.6], overload: [0.4, 2.6], dns: [1.3, 0.4], off: [1, 0] }
+const EFFECT: Partial<Record<Trouble['kind'], [err: number, slow: number]>> = { heat: [0.6, 1.4], disk: [0.7, 1.2], ddos: [0.45, 2.4], viral: [0.4, 2.6], overload: [0.4, 2.6], dns: [1.3, 0.4], off: [1, 0], ransom: [1, 0.3], hack: [0.8, 0.6], theft: [0.15, 0.8], hijack: [0.8, 1.4], spoof: [1.2, 0.4], phish: [0.2, 0.5], botnet: [0.5, 2.4], supply: [0.9, 0.6] }
 const PREF: Record<string, string> = { aws: 'cloud:aws:', azure: 'cloud:azure:', gcp: 'cloud:gcp:', oracle: 'cloud:oracle:', alibaba: 'cloud:alibaba:', google: 'dc:google:', meta: 'dc:meta:', apple: 'dc:apple:', microsoft: 'dc:microsoft:', ix: 'ix:ix:', cloudflare: 'cdn:cloudflare:', fastly: 'cdn:fastly:', akamai: 'cdn:akamai:' }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const LINE: Record<string, number> = { EU: 1, NA: 1, AS: 0.85, OC: 0.9, SA: 0.75, AF: 0.55 }
@@ -85,6 +85,7 @@ export class AppModel {
     for (let c = 0; c < this.C; c++) { let q = 0; for (let j = 0; j < N; j++) q += s[c * N + j]; for (let j = 0; j < N; j++) s[c * N + j] /= q }
     const p = { nodes, z, s, r, set: new Set(nodes) }; this.pools.set(spec, p); return p
   }
+  /** share of people served by objects of the player nearby: use → country → share */ cover: Record<string, Float64Array> = {}
   poolsOf(a: AppDef) { return { core: this.pool(a.core), pin: a.pin ? this.pool(a.pin[0]) : null, edge: a.edge ? this.pool(a.edge) : null, store: a.store ? this.pool(a.store) : null } }
   /** Every node the service depends on. */
   uses(i: number): Set<number> { const p = this.poolsOf(APPS[i]); return new Set([...p.core.nodes, ...(p.pin?.nodes ?? []), ...(p.edge?.nodes ?? []), ...(p.store?.nodes ?? [])]) }
@@ -122,6 +123,7 @@ export class AppModel {
   }
   /** Share of requests that never reach the internet, and how slow the network of the country is. */
   private access(h: Health, c: number, cached: number): number {
+    if (!h.loc[c] && !h.sea[c] && h.dns < 0.35) return 0
     const dns = h.dns < 0.35 ? 0 : Math.min(0.97, ((h.dns - 0.35) / 0.6) ** 1.6)
     return 1 - (1 - h.loc[c]) * (1 - h.sea[c] * (1 - 0.6 * cached)) * (1 - dns)
   }
@@ -136,7 +138,7 @@ export class AppModel {
     const a = APPS[i], hasEdge = !!a.edge, wE = f.edge, wC = f.core
     // a cached thing comes from the edge; if a site has a protective network in front, everything passes through it
     let err = 1 - (1 - wC * p.core[0]) * (1 - (hasEdge ? (p.front ? Math.max(wE, 0.9) : wE) : wE * 0.5) * p.eE); if (f.store && p.store) err = 1 - (1 - err) * (1 - f.store * p.store[0])
-    const acc = this.access(h, c, hasEdge ? clamp(wE - wC * 0.5, 0, 1) * Math.exp(-p.rE / 60) : 0), all = h.brk.get(a.id) ?? 0, one = h.brk.get(a.id + ':' + f.id) ?? 0
+    const acc = this.access(h, c, hasEdge && h.sea[c] ? clamp(wE - wC * 0.5, 0, 1) * Math.exp(-p.rE / 60) : 0), broken = h.brk.size > 0, all = broken ? h.brk.get(a.id) ?? 0 : 0, one = broken ? h.brk.get(a.id + ':' + f.id) ?? 0 : 0
     err = 1 - (1 - err) * (1 - acc) * (1 - all) * (1 - one)
     const q = wC + wE || 1, slow = (wC * p.core[1] + wE * p.sE) / q + p.net + (f.store && p.store ? p.store[1] * f.store : 0) + (one > 0 && one < 1 ? one * 2 : 0) + (all > 0 && all < 1 ? all * 2 : 0)
     return [err, slow, (wC * p.core[2] + wE * p.rE) / q]
@@ -150,16 +152,17 @@ export class AppModel {
   app(i: number, h: Health, t: number, usual: AppState | null = this.base?.[i] ?? null, o: { floor?: number; keep?: AppState } = {}): AppState {
     const a = APPS[i], F = FNS[a.kind], C = this.C, err = o.keep?.err ?? new Float32Array(C), ms = o.keep?.ms ?? new Float32Array(C), st = new Uint8Array(C), fr = this.at(t), use = fr.use[SVC[a.kind]], pop = this.pop[i], floor = o.floor ?? 0
     const calm = !h.any || (usual && h.dns < 0.02 && !h.brk.size && !this.touches(i, h)) // only the network of some countries can differ then
+    const near = usual ? this.cover[SVC[a.kind]] : undefined
     let U = 0, on = 0, E = 0, T = 0, hurt = 0, sU = 0, pU = 0, slowC = 0, partC = 0, downC = 0
     for (let c = 0; c < C; c++) {
       if (!pop[c]) { st[c] = 9; continue }
       let e: number, m: number
       if (o.keep) { e = err[c]; m = ms[c] }
-      else if (usual && calm && h.loc[c] + h.sea[c] <= floor && h.ns[c] <= floor) { e = usual.err[c]; m = usual.ms[c] }
+      else if (usual && calm && h.loc[c] + h.sea[c] <= floor && h.ns[c] <= floor) { e = usual.err[c]; m = usual.ms[c] * (1 - 0.35 * Math.min(1, near?.[c] ?? 0)) }
       else {
         const p = this.parts(i, h, c); e = 0; let sl = 0, r = 0, w = 0
         for (const f of F) { const [x, y, z] = this.fn(i, f, h, c, p); e += x * f.w; sl += y * f.w; r += z * f.w; w += f.w }
-        e = Math.max(0.0004, e / w); m = (BASE[a.kind] * (0.62 + 22 / (22 + this.line[c]) * 1.2) * 1000 + 4 * (r / w)) * (1 + (sl / w)) * (1 + e * 0.8)
+        e = Math.max(0.0004, e / w); m = (BASE[a.kind] * (0.62 + 22 / (22 + this.line[c]) * 1.2) * 1000 + 4 * (r / w)) * (1 + (sl / w)) * (1 + e * 0.8) * (1 - 0.35 * Math.min(1, near?.[c] ?? 0))
       }
       err[c] = e; ms[c] = m; const u = pop[c] * fr.on[c] * use[c]; U += u; on += u * (1 - e); E += e * u; T += m * u
       const s: Status = usual ? judge(e, m, usual.ms[c]) : 0; st[c] = s

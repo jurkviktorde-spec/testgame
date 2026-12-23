@@ -3,10 +3,10 @@ import { Metrics } from '../src/sim/metrics'
 import { DAY } from '../src/sim/journal'
 import { H, sim, world } from './helpers'
 
-test('30 игровых дней на 600×: без ошибок, бессмысленных чисел и роста памяти', () => {
-  const s = sim(99); s.s.speed = 600; s.setFreq('often'); const end = s.s.time + 30 * DAY; let n = 0, max = 0, sizes: number[] = []
+test('30 дней подряд: без ошибок, бессмысленных чисел и роста памяти', () => {
+  const s = sim(99); s.setAtkFreq('often'); s.setFreq('often'); const end = s.s.time + 30 * DAY; let n = 0, max = 0, sizes: number[] = []
   while (s.s.time < end) {
-    s.tick(800); n++; if (n % 5) continue
+    s.tick(480000); n++; if (n % 5) continue
     const on = s.online, r = s.net.last!; expect(Number.isFinite(on)).toBe(true); expect(on).toBeGreaterThan(5e8); expect(on).toBeLessThanOrEqual(s.totalDemand); expect(s.totalOffline).toBeGreaterThanOrEqual(0); expect(s.serversDown).toBeLessThanOrEqual(s.w.totalServers)
     max = Math.max(max, s.s.incidents.length); for (const i of s.s.incidents) { expect(s.loss(i)).toBeGreaterThanOrEqual(0); expect(s.loss(i)).toBeLessThanOrEqual(1) }
     if (n % 200 === 0) { for (const v of r.latency) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThan(5000) } for (const x of s.w.nodes.slice(0, 60)) { const v = s.view(x.id); expect(v.temp).toBeGreaterThan(5); expect(v.temp).toBeLessThan(110); expect(v.cpu).toBeLessThanOrEqual(1) } }

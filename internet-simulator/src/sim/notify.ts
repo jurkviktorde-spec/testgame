@@ -19,7 +19,7 @@ export interface Track {
 /** A favourite site with its own notifications that this incident hits. `ok`: it recovers with the detour, not with the repair. */
 export interface FavHit { a: string; n: string; s: string; ok: boolean }
 export interface Note { id: number; at: number; tracks: number[] }
-export interface NotePlan { v: 1; planId: string; savedAt: number; set: NotifySettings; tracks: Track[]; notes: Note[]; hold: string[] /* sites that stay broken by the player's own hand */ }
+export interface NotePlan { v: 1; planId: string; savedAt: number; skew: number /* how far the clock of the phone was turned when the plan was made, see clock.ts */; set: NotifySettings; tracks: Track[]; notes: Note[]; hold: string[] /* sites that stay broken by the player's own hand */ }
 
 export const GROUP_MS = 20 * MIN
 const NOTES_MAX = 100
@@ -49,7 +49,7 @@ export function buildNotes(sim: Sim, planned: PlannedIncident[], set: NotifySett
     tracks.push(track); if (silent) continue; const last = notes[notes.length - 1]
     if (last && at - last.at < GROUP_MS && last.tracks.length < 6) last.tracks.push(tracks.length - 1); else notes.push({ id: 1000 + notes.length, at, tracks: [tracks.length - 1] })
   }
-  return { v: 1, planId: sim.s.planId, savedAt: realNow, set, tracks, notes, hold: heldSites(sim) }
+  return { v: 1, planId: sim.s.planId, savedAt: realNow, skew: sim.s.skew ?? 0, set, tracks, notes, hold: heldSites(sim) }
 }
 /** Sites that will not recover by themselves: the player has switched off or broken something under them. */
 function heldSites(sim: Sim): string[] {
