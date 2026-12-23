@@ -31,7 +31,7 @@ export interface Trouble {
 export interface Health { bad: Float32Array; slow: Float32Array; sea: Float32Array; loc: Float32Array; ns: Float32Array; dns: number; any: boolean; brk: Map<string, number>; touched: Set<number> }
 interface Pool { nodes: number[]; z: Float32Array; s: Float32Array /* country × node */; r: Float32Array; set: Set<number> }
 interface PoolState { near: Float32Array; ok: number; rn: Float32Array; rf: Float32Array; sl: Float32Array }
-export interface AppState { err: Float32Array; ms: Float32Array; st: Uint8Array; world: Status; e: number /* share of failed requests, weighted by people */; t: number /* average time to open, ms */; users: number; hurt: number /* people who notice a problem */; bad: number /* countries with any problem */; slowC: number; partC: number; downC: number }
+export interface AppState { err: Float32Array; ms: Float32Array; st: Uint8Array; world: Status; e: number /* share of failed requests, weighted by people */; t: number /* average time to open, ms */; users: number /* people for whom it works right now */; want: number /* people who would be there on an ordinary day */; hurt: number /* people who notice a problem */; bad: number /* countries with any problem */; slowC: number; partC: number; downC: number }
 export interface FnValue { id: string; name: string; u: FnDef['u']; err: number; v: number; st: Status; txt: string }
 
 const EFFECT: Partial<Record<Trouble['kind'], [err: number, slow: number]>> = { heat: [0.6, 1.4], disk: [0.7, 1.2], ddos: [0.45, 2.4], viral: [0.4, 2.6], overload: [0.4, 2.6], dns: [1.3, 0.4], off: [1, 0] }
@@ -45,6 +45,8 @@ const SAME: Record<string, number> = { video: 0.05, stream: 0.016, short: 0.055,
 const BASE: Record<string, number> = { video: 0.75, stream: 0.95, short: 0.6, music: 0.6, mail: 0.9, meet: 1, drive: 0.9, tool: 1.1, chat: 0.5, social: 0.8, search: 0.35, wiki: 0.45, maps: 0.8, ai: 0.7, game: 1.1, shop: 0.95, pay: 0.8, travel: 1, dev: 0.7, news: 0.85 }
 export const STATUS = ['Работает отлично', 'Медленно', 'Частичный сбой', 'Не работает'] as const
 const PROVIDER_MIN = 3
+/** From this share of errors on almost nobody gets through, so there is no opening time to show. */
+export const CLOSED = 0.9
 export const COMPLAIN = (users: number, err: number, slow: number) => users * (2.2e-6 + 0.0011 * err ** 1.15 + 0.00009 * slow)
 
 export class AppModel {
@@ -141,14 +143,14 @@ export class AppModel {
   }
   private at(t: number) { t = Math.round(t / 60000) * 60000; if (this.frame.t !== t) { const C = this.w.data.countries; this.frame = { t, on: Float64Array.from(C, c => onlineDemand(c, t)), use: {} }; for (const v of new Set(Object.values(SVC))) this.frame.use[v] = Float32Array.from(C, c => LoadModel.use(c, t, v)) } return this.frame }
   /** People using the service in a country if everything works. */
-  users(i: number, c: number, t: number) { const f = this.at(t); return this.pop[i][c] * f.on[c] * f.use[SVC[APPS[i].kind]][c] }
+  want(i: number, c: number, t: number) { const f = this.at(t); return this.pop[i][c] * f.on[c] * f.use[SVC[APPS[i].kind]][c] }
   serves(i: number, c: number) { return this.pop[i][c] > 0 }
 
   /** One service in every country. `usual` null = this is the ordinary day itself. */
   app(i: number, h: Health, t: number, usual: AppState | null = this.base?.[i] ?? null, o: { floor?: number; keep?: AppState } = {}): AppState {
     const a = APPS[i], F = FNS[a.kind], C = this.C, err = o.keep?.err ?? new Float32Array(C), ms = o.keep?.ms ?? new Float32Array(C), st = new Uint8Array(C), fr = this.at(t), use = fr.use[SVC[a.kind]], pop = this.pop[i], floor = o.floor ?? 0
     const calm = !h.any || (usual && h.dns < 0.02 && !h.brk.size && !this.touches(i, h)) // only the network of some countries can differ then
-    let U = 0, E = 0, T = 0, hurt = 0, sU = 0, pU = 0, slowC = 0, partC = 0, downC = 0
+    let U = 0, on = 0, E = 0, T = 0, hurt = 0, sU = 0, pU = 0, slowC = 0, partC = 0, downC = 0
     for (let c = 0; c < C; c++) {
       if (!pop[c]) { st[c] = 9; continue }
       let e: number, m: number
@@ -159,12 +161,12 @@ export class AppModel {
         for (const f of F) { const [x, y, z] = this.fn(i, f, h, c, p); e += x * f.w; sl += y * f.w; r += z * f.w; w += f.w }
         e = Math.max(0.0004, e / w); m = (BASE[a.kind] * (0.62 + 22 / (22 + this.line[c]) * 1.2) * 1000 + 4 * (r / w)) * (1 + (sl / w)) * (1 + e * 0.8)
       }
-      err[c] = e; ms[c] = m; const u = pop[c] * fr.on[c] * use[c]; U += u; E += e * u; T += m * u
+      err[c] = e; ms[c] = m; const u = pop[c] * fr.on[c] * use[c]; U += u; on += u * (1 - e); E += e * u; T += m * u
       const s: Status = usual ? judge(e, m, usual.ms[c]) : 0; st[c] = s
       if (s) { hurt += u * (s === 1 ? 0.35 : clamp(e * 1.25, 0.05, 1)); if (s === 1) { sU += u; slowC++ } else { pU += u; if (s === 2) partC++; else downC++ } }
     }
     const e = U ? E / U : 0, world: Status = e > 0.6 ? 3 : pU > 0.03 * U ? 2 : sU + pU > 0.04 * U ? 1 : 0
-    return { err, ms, st, world, e, t: U ? T / U : 0, users: U, hurt, bad: slowC + partC + downC, slowC, partC, downC }
+    return { err, ms, st, world, e, t: U ? T / U : 0, users: on, want: U, hurt, bad: slowC + partC + downC, slowC, partC, downC }
   }
   usualMs(i: number, c: number) { return this.base[i].ms[c] }
   /** The functions of a service in one country as a person would notice them. */

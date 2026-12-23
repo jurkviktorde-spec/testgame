@@ -732,7 +732,7 @@ export class Sim {
     let l = 0; C.forEach((c, i) => { const max = (c.pop * c.share) / 100; put('c:' + c.cc, Math.min(1.3, L.countryLoad(i)), r?.latency[i] ?? 0, (this.demand[i] - this.offline[i]) / Math.max(1, max)); l += (r?.latency[i] ?? 0) * this.demand[i] })
     this.services().forEach((x, k) => put('s:' + x.id, L.svc[k], x.health * 1000, L.svcUsers[k] / 4e9))
     for (const id of M.ids) if (id.startsWith('p:')) { const g = L.groupLoad(id.slice(2)); put(id, g.load, g.temp, Math.min(2, g.users / 1e9)) }
-    this.sites.now().forEach((x, i) => put('a:' + APPS[i].id, x.e, x.t, x.users / Math.max(1, APPS[i].mau * 6e4))); this.sites.now().forEach((x, i) => put('h:' + APPS[i].id, x.users ? x.hurt / x.users : 0, 0, 0))
+    this.sites.now().forEach((x, i) => put('a:' + APPS[i].id, x.e, x.t, x.users / Math.max(1, APPS[i].mau * 6e4))); this.sites.now().forEach((x, i) => put('h:' + APPS[i].id, x.want ? x.hurt / x.want : 0, x.want / Math.max(1, APPS[i].mau * 6e4), 0))
     M.record(this.s.time, v, [this.online, this.totalOffline, this.worldTraffic(), l / Math.max(1, this.totalDemand), this.worldLoad(), this.serversDown])
   }
 

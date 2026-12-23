@@ -11,7 +11,7 @@ import { buildNotes } from '../sim/notify'
 import type { NotifySettings } from '../sim/settings'
 import { newGame, Sim, type SimEvent } from '../sim/sim'
 import type { Frequency, GameState, Incident, IncidentKind, Job, ManualOff, NativeAction, NewsItem, Rule, WorldData } from '../sim/types'
-import { COMPLAIN } from '../sim/apps'
+import { CLOSED, COMPLAIN } from '../sim/apps'
 import { hitLine } from '../sim/sites'
 import { getMetrics, putMetrics } from './db'
 
@@ -29,6 +29,8 @@ export interface Snap {
 }
 export interface Slow { incidents: Incident[]; jobs: Job[]; offs: Record<string, ManualOff>; news: NewsItem[]; fav: string[]; rules: Rule[]; freq: Frequency; mul: number; worldEvents: boolean; ach: Record<string, number>; custom: GameState['custom']; name: string; sandbox: boolean; intro: boolean; canUndo: boolean; bells: string[]; breaks: NonNullable<GameState['breaks']> }
 export interface Away { from: number; to: number; items: GameState['history']; spawned: number }
+
+const openSeries = (id: string, from: number, to: number) => { const e = new Map(sim.metrics.series(id, 0, from, to).map(p => [p.t, p.v])); return sim.metrics.series(id, 1, from, to).filter(p => (e.get(p.t) ?? 0) <= CLOSED) }
 
 let sim: Sim, key = '', saveMetricsAt = 0, sig = '', evs: SimEvent[] = []
 const uptimeCache = { at: -1, map: new Map<string, number>() }
@@ -120,13 +122,13 @@ export const api = {
   // ---- sites: everything below reads the same state of the model
   sites() {
     const t = sim.s.time, m = sim.sites.model, now = sim.sites.now()
-    return APPS.map((a, i) => { const x = now[i], u = m.app(i, m.healthy, t); return { id: 'a:' + a.id, name: a.name, cat: a.cat, st: x.world, ms: x.t, usual: u.t, err: x.e, users: x.users, bad: x.bad, down: x.downC, spark: sim.metrics.series('a:' + a.id, 1, Math.max(sim.s.stats.since, t - HOUR), t).map(p => p.v) } })
+    return APPS.map((a, i) => { const x = now[i], u = m.app(i, m.healthy, t); return { id: 'a:' + a.id, name: a.name, cat: a.cat, st: x.world, ms: x.t, usual: u.t, err: x.e, users: x.users, want: x.want, bad: x.bad, down: x.downC, spark: sim.metrics.series('a:' + a.id, 1, Math.max(sim.s.stats.since, t - HOUR), t).map(p => p.v) } })
   },
   /** One site in the whole world, and in one country if `cc` is given. */
   site(id: string, cc = '') {
     const i = siteIdx(id), t = sim.s.time, S = sim.sites, m = S.model, x = S.now()[i], a = APPS[i], usual = m.app(i, m.healthy, t), causes = S.causes(i), c = cc ? world.countries.findIndex(q => q.cc === cc) : -1, u = sim.journal.stats('a:' + a.id), slow = Math.max(0, x.t / usual.t - 1)
-    const here = c < 0 ? null : (() => { const k = S.causes(i, c); return { cc, name: world.countries[c].name, st: x.st[c], err: x.err[c], ms: x.ms[c], usual: usual.ms[c], users: m.users(i, c, t), text: S.explain(i, c, k[0]), causes: k } })()
-    return { id: 'a:' + a.id, name: a.name, by: a.by, est: !!a.est, mau: a.mau, st: x.world, ms: x.t, usual: usual.t, err: x.e, users: x.users, hurt: x.hurt, uptime: u.uptime, fails: u.n, slowC: x.slowC, partC: x.partC, downC: x.downC, text: S.explain(i, -1, causes[0]), causes, complaints: COMPLAIN(x.users, x.e, slow), map: x.st.slice(), msBy: x.ms.slice(), errBy: x.err.slice(), here }
+    const here = c < 0 ? null : (() => { const k = S.causes(i, c); return { cc, name: world.countries[c].name, st: x.st[c], err: x.err[c], ms: x.ms[c], usual: usual.ms[c], users: m.want(i, c, t) * (1 - x.err[c]), text: S.explain(i, c, k[0]), causes: k } })()
+    return { id: 'a:' + a.id, name: a.name, by: a.by, est: !!a.est, mau: a.mau, st: x.world, ms: x.t, usual: usual.t, err: x.e, users: x.users, want: x.want, hurt: x.hurt, uptime: u.uptime, fails: u.n, slowC: x.slowC, partC: x.partC, downC: x.downC, text: S.explain(i, -1, causes[0]), causes, complaints: COMPLAIN(x.want, x.e, slow), map: x.st.slice(), msBy: x.ms.slice(), errBy: x.err.slice(), here }
   },
   siteFns(id: string, cc: string) { const i = siteIdx(id), c = world.countries.findIndex(q => q.cc === cc); return sim.sites.functions(i, c) },
   siteChain(id: string, cc: string) { return sim.sites.chain(siteIdx(id), world.countries.findIndex(q => q.cc === cc)) },
@@ -134,9 +136,10 @@ export const api = {
   siteSeries(id: string, what: SiteMetric, span: number, end = 0) {
     const i = siteIdx(id), a = APPS[i], to = end || sim.s.time, from = Math.max(to - span, sim.s.stats.since), S = (x: string, k: number) => sim.metrics.series(x + a.id, k, from, to), users = (v: number) => v * a.mau * 6e4
     const usual = sim.sites.model.app(i, sim.sites.model.healthy, sim.s.time).t, out = { from: to - span, to, since: sim.s.stats.since }
-    if (what === 'ms') return { ...out, p: S('a:', 1) }; if (what === 'err') return { ...out, p: S('a:', 0) }; if (what === 'users') return { ...out, p: S('a:', 2).map(p => ({ t: p.t, v: users(p.v) })) }
-    const e = new Map(S(what === 'hurt' ? 'h:' : 'a:', 0).map(p => [p.t, p.v])), ms = what === 'hurt' ? null : new Map(S('a:', 1).map(p => [p.t, p.v]))
-    return { ...out, p: S('a:', 2).filter(p => e.has(p.t)).map(p => ({ t: p.t, v: ms ? COMPLAIN(users(p.v), e.get(p.t)!, Math.max(0, (ms.get(p.t) ?? usual) / usual - 1)) : users(p.v) * e.get(p.t)! })) }
+    if (what === 'ms') return { ...out, p: openSeries(id, from, to) }; if (what === 'err') return { ...out, p: S('a:', 0) }; if (what === 'users') return { ...out, p: S('a:', 2).map(p => ({ t: p.t, v: users(p.v) })) }
+    // charts recorded before 1.1.1 kept the people of an ordinary day in place of those online
+    const want = new Map(S('h:', 1).map(p => [p.t, p.v])), e = new Map(S(what === 'hurt' ? 'h:' : 'a:', 0).map(p => [p.t, p.v])), ms = what === 'hurt' ? null : new Map(S('a:', 1).map(p => [p.t, p.v]))
+    return { ...out, p: S('a:', 2).filter(p => e.has(p.t)).map(p => ({ t: p.t, v: want.get(p.t) || p.v })).map(p => ({ t: p.t, v: ms ? COMPLAIN(users(p.v), e.get(p.t)!, Math.max(0, (ms.get(p.t) ?? usual) / usual - 1)) : users(p.v) * e.get(p.t)! })) }
   },
   /** How the site opens for an ordinary person in a country, now or on a day without breakages. */
   probe(id: string, cc: string, before = false) {
@@ -156,7 +159,7 @@ export const api = {
   },
   cut(id: string) { return { cut: sim.ns(id).cut ?? [], on: sim.isOn(id), up: sim.s.offs[id]?.up ?? null, ...sim.layout(id) } },
   /** Measurements for the charts. metric: load, second, users; the world has online, offline, traffic, latency, load, servers. */
-  series(ids: string[], metric: number, span: number, end = 0) { const to = end || sim.s.time, from = Math.max(to - span, sim.s.stats.since); return { from: to - span, to, since: sim.s.stats.since, lines: ids.map(id => ({ id, name: nameOf(id), p: sim.metrics.series(id, metric, from, to) })) } },
+  series(ids: string[], metric: number, span: number, end = 0) { const to = end || sim.s.time, from = Math.max(to - span, sim.s.stats.since); return { from: to - span, to, since: sim.s.stats.since, lines: ids.map(id => ({ id, name: nameOf(id), p: metric === 1 && id.startsWith('a:') ? openSeries(id, from, to) : sim.metrics.series(id, metric, from, to) })) } },
   uptimeSeries(ids: string[], span: number, end = 0) { const to = end || sim.s.time, n = 60; return { from: to - span, to, since: sim.s.stats.since, lines: ids.map(id => ({ id, name: nameOf(id), p: sim.journal.bars(id, to - span, to, n).filter(b => b.up >= 0).map(b => ({ t: Math.min(to, (b.a + b.b) / 2), v: b.up })) })) } },
   uptime(id: string, span: number, bars: number) { const t = sim.s.time, from = span ? t - span : sim.s.stats.since; return { name: nameOf(id), stats: sim.journal.stats(id, from), total: sim.journal.stats(id), bars: sim.journal.bars(id, span ? from : sim.s.stats.since, t, bars), since: sim.s.stats.since } },
   marks(id: string, from: number) { return sim.journal.marks(id, from) },
