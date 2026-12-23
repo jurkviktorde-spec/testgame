@@ -35,7 +35,22 @@ class Track(j: JSONObject) {
     /** The most noticeable sites in one line, for example "Не работают: Outlook, Teams". */
     val sites: String = j.optString("sites")
     val fav: List<Fav> = j.optJSONArray("fav")?.let { a -> List(a.length()) { a.getJSONObject(it).let { o -> Fav(o.getString("a"), o.getString("n"), o.getString("s"), o.getBoolean("ok")) } } } ?: emptyList()
+    val atk: Atk? = j.optJSONObject("atk")?.let { Atk(it) }
     val line: DoubleArray = j.getJSONArray("line").let { a -> DoubleArray(a.length()) { a.getDouble(it) } }
+}
+/** An attack, see AtkTrack in src/sim/notify.ts. Durations count from its beginning, `over` and `end` are moments without a press. */
+class Atk(j: JSONObject) {
+    val cut = j.getString("act") == "isolate"
+    val ms = j.getLong("ms")
+    val hurt = j.getLong("hurt")
+    val stop = j.getLong("stop")
+    val tail = j.getLong("tail")
+    val inf: List<Long> = j.getJSONArray("inf").let { a -> List(a.length()) { a.getLong(it) } }
+    val rec = j.getLong("rec")
+    val quick = j.getLong("quick")
+    val over = j.getLong("over")
+    val end = j.getLong("end")
+    val level = j.getInt("level")
 }
 /** A favourite site hit by an incident. `ok`: it recovers together with the detour. */
 data class Fav(val app: String, val name: String, val state: String, val ok: Boolean)
@@ -60,6 +75,10 @@ data class Event(val at: Long, val kind: Kind, val key: String, val tracks: List
 
 /** Decides what has to be shown and when. Pure logic without Android, so that it can be tested on its own. */
 class Plan(j: JSONObject, private val zone: ZoneId = ZoneId.systemDefault()) {
+    /** How far the clock was turned by hand when the plan was made. All times of the plan are in the clock of that moment. */
+    val skew = j.optLong("skew")
+    /** How far the clock was turned since then: only the local time that people see depends on it. */
+    var turn = 0L
     val planId: String = j.optString("planId")
     val savedAt = j.optLong("savedAt")
     private val hold: Set<String> = j.optJSONArray("hold")?.let { a -> List(a.length()) { a.getString(it) }.toSet() } ?: emptySet()
@@ -68,7 +87,7 @@ class Plan(j: JSONObject, private val zone: ZoneId = ZoneId.systemDefault()) {
     val notes: List<Note> = j.getJSONArray("notes").let { a -> List(a.length()) { n -> a.getJSONObject(n).let { o -> Note(o.getInt("id"), o.getLong("at"), o.getJSONArray("tracks").let { t -> List(t.length()) { tracks[t.getInt(it)] } }) } } }
 
     fun course(t: Track, presses: List<Press>): Course {
-        val duty = t.at + t.duty
+        val duty = t.at + t.duty; t.atk?.let { return attack(t, it, presses) }
         val dutyBy = t.at + t.dutyBy
         val fix = presses.filter { it.id == t.id && it.act == "fix" }.minOfOrNull { it.at }
         val det = presses.filter { it.id == t.id && it.act == "by" }.minOfOrNull { it.at }
@@ -76,6 +95,13 @@ class Plan(j: JSONObject, private val zone: ZoneId = ZoneId.systemDefault()) {
         val b = if (t.by > 0) t.by else if (det != null) min(max(det, t.at), dutyBy) else dutyBy
         val end = s + t.stages.sumOf { it.second }
         return Course(s, b, min(b + t.byMs, end), end)
+    }
+    private fun attack(t: Track, x: Atk, presses: List<Press>): Course {
+        val press = presses.filter { it.id == t.id && it.act != "by" }.minOfOrNull { it.at }?.let { max(it, t.at) } ?: 0; val duty = t.at + t.duty
+        if (t.start > 0 || press == 0L || press >= duty) return Course(if (t.start > 0) t.start else duty, x.over, x.over, x.end)
+        val p = press - t.at; val out = min(x.stop, p + x.ms); val last = if (x.cut) min(p, out) else out
+        val end = if (x.hurt >= 0 && last >= x.hurt) (out + WAIT + x.rec * (1 + x.inf.count { it < last } * 0.06) * (if (x.cut) 0.7 else 1.0)).let { floor(it + 0.5).toLong() } else out + (if (out == x.stop) x.tail else x.quick)
+        return Course(press, t.at + out, t.at + out, t.at + end)
     }
     fun mine(t: Track, presses: List<Press>) = t.mine || presses.any { it.id == t.id }
     fun noteIdOf(t: Track): Int = notes.firstOrNull { n -> n.tracks.any { it.id == t.id } }?.takeIf { it.tracks.size == 1 }?.id ?: (500000 + (t.id.hashCode() and 0xffff))
@@ -85,17 +111,17 @@ class Plan(j: JSONObject, private val zone: ZoneId = ZoneId.systemDefault()) {
 
     fun inQuiet(ms: Long): Boolean {
         if (!set.quiet || set.quietFrom == set.quietTo) return false
-        val d = Instant.ofEpochMilli(ms).atZone(zone); val m = d.hour * 60 + d.minute
+        val d = Instant.ofEpochMilli(ms + turn).atZone(zone); val m = d.hour * 60 + d.minute
         return if (set.quietFrom < set.quietTo) m >= set.quietFrom && m < set.quietTo else m >= set.quietFrom || m < set.quietTo
     }
     /** Good news that falls into quiet hours waits until they end. */
     fun afterQuiet(ms: Long): Long {
         if (!inQuiet(ms)) return ms
-        val d = Instant.ofEpochMilli(ms).atZone(zone); var e = d.toLocalDate().atTime(set.quietTo / 60, set.quietTo % 60).atZone(zone)
+        val d = Instant.ofEpochMilli(ms + turn).atZone(zone); var e = d.toLocalDate().atTime(set.quietTo / 60, set.quietTo % 60).atZone(zone)
         if (!e.isAfter(d)) e = e.plusDays(1)
-        return e.toInstant().toEpochMilli()
+        return e.toInstant().toEpochMilli() - turn
     }
-    fun day(ms: Long): String = LocalDate.ofInstant(Instant.ofEpochMilli(ms), zone).toString()
+    fun day(ms: Long): String = LocalDate.ofInstant(Instant.ofEpochMilli(ms + turn), zone).toString()
 
     /** All moments that matter, in order. */
     fun events(presses: List<Press>): List<Event> {
@@ -104,8 +130,8 @@ class Plan(j: JSONObject, private val zone: ZoneId = ZoneId.systemDefault()) {
         for (t in tracks) {
             if (!mine(t, presses)) continue
             val c = course(t, presses); val id = noteIdOf(t); var x = c.start
-            for (k in 0 until t.stages.size - 1) { x += t.stages[k].second; out += Event(x, Kind.STAGE, "s${t.id}:$k", listOf(t), id) }
-            if (c.end - c.back > 30 * MIN && t.bk > 0) out += Event(afterQuiet(c.back), Kind.BACK, "b${t.id}", listOf(t), id)
+            if (t.atk == null) for (k in 0 until t.stages.size - 1) { x += t.stages[k].second; out += Event(x, Kind.STAGE, "s${t.id}:$k", listOf(t), id) }
+            if (c.end - c.back > 30 * MIN && (t.bk > 0 || t.atk != null)) out += Event(afterQuiet(c.back), Kind.BACK, "b${t.id}", listOf(t), id)
             out += Event(afterQuiet(c.end), Kind.END, "e${t.id}", listOf(t), id)
         }
         for (t in tracks) {
@@ -118,9 +144,9 @@ class Plan(j: JSONObject, private val zone: ZoneId = ZoneId.systemDefault()) {
     }
     fun next(presses: List<Press>, done: Set<String>): Event? = events(presses).firstOrNull { it.key !in done }
     /** The stage at a moment, or null before the start and after the end. */
-    fun stage(t: Track, presses: List<Press>, now: Long): String? { val c = course(t, presses); if (now < c.start || now >= c.end) return null; var x = c.start; for (s in t.stages) { x += s.second; if (now < x) return s.first }; return null }
+    fun stage(t: Track, presses: List<Press>, now: Long): String? { val c = course(t, presses); if (now < c.start || now >= c.end) return null; if (t.atk != null) return if (now < c.back) "Отбиваем атаку" else "Восстанавливаем испорченное"; var x = c.start; for (s in t.stages) { x += s.second; if (now < x) return s.first }; return null }
 
-    companion object { const val MIN = 60000L }
+    companion object { const val MIN = 60000L; private const val WAIT = 45 * MIN }
 }
 
 /** Numbers and durations look exactly like in the game: see src/sim/format.ts. */

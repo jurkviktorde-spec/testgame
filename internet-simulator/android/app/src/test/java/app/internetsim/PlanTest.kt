@@ -67,6 +67,21 @@ class PlanTest {
         // an outage that the player has seen in the game: only the good news is left
         val seen = plan(listOf(track("a", d, repair = H, fav = fav("outlook", true))), emptyList(), saved = d + M); val l = Decide.due(seen, emptyList(), shown(), d + 3 * H, false); assertTrue((l.single() as Show.Site).ok)
     }
+    private fun atk(id: String, at: Long, hurt: Long = 3 * H, rec: Long = 100 * H) = track(id, at).dropLast(1) + ""","atk":{"act":"repel","ms":${30 * M},"hurt":$hurt,"stop":${60 * H},"tail":${10 * M},"inf":[${H},${2 * H}],"rec":$rec,"quick":${5 * M},"over":${at + 9 * H},"end":${at + 120 * H},"level":4}}"""
+    @Test fun attackEndsSoonerWhenPressedEarly() {
+        val d = at("2026-12-20T09:00:00"); val p = plan(listOf(atk("a", d)), listOf(d to listOf(0))); val t = p.tracks[0]; assertEquals(d + 120 * H, p.course(t, emptyList()).end)
+        val early = p.course(t, listOf(Press("a", d + 10 * M, "repel"))); assertEquals(d + 40 * M, early.back); assertEquals(d + 45 * M, early.end)
+        val late = p.course(t, listOf(Press("a", d + 4 * H, "repel"))); assertEquals(d + 4 * H + 30 * M, late.back); assertEquals(late.back + 45 * M + 112 * H, late.end)
+        assertEquals(listOf(Kind.NEW, Kind.BACK, Kind.END), p.events(listOf(Press("a", d + 4 * H, "repel"))).map { it.kind }); assertEquals("Отбиваем атаку", p.stage(t, listOf(Press("a", d, "repel")), d + M))
+    }
+    @Test fun turnedClock() {
+        val b = 5; var a = Clock.read(null, 1000000, 5000, b); assertEquals(0L, a.skew); a = Clock.read(a, 1000000 + H, 5000 + H, b); assertEquals(0L, a.skew)
+        a = Clock.read(a, 1000000 + 30 * H, 5000 + 2 * H, b); assertEquals(28 * H, a.skew); a = Clock.read(a, 1000000 + 3 * H, 5000 + 3 * H, b); assertEquals(0L, a.skew)
+        a = Clock.read(a, 1000000 + 9 * H, 60000, b + 1); assertEquals(0L, a.skew); a = Clock.read(a, 1000000 + 4 * H, 60000, b + 2); assertEquals(-5 * H - M, a.skew)
+        // small corrections by the network are not cheating
+        a = Clock.read(a, a.wall + M + 3000, a.mono + M, b + 2); assertEquals(-5 * H - M, a.skew)
+    }
+    @Test fun quietHoursFollowTheShownClock() { val p = plan(emptyList(), emptyList()); p.turn = 3 * H; assertTrue(p.inQuiet(at("2026-12-20T19:30:00"))); assertEquals(at("2026-12-21T05:00:00"), p.afterQuiet(at("2026-12-20T19:30:00"))); assertEquals("2026-12-21", p.day(at("2026-12-20T21:30:00"))) }
     @Test fun planCarriesSites() { assertTrue(plan.tracks.any { it.sites.isNotEmpty() }); assertTrue(plan.tracks.any { it.fav.isNotEmpty() }) }
     companion object { const val M = 60000L; const val H = 3600000L }
     @Test fun `одинаковые сбои избранных сайтов собраны в одну фразу`() {

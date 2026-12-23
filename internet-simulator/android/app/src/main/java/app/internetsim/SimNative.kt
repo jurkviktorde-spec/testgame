@@ -35,7 +35,9 @@ class SimNative : Plugin() {
     @PluginMethod fun commit(call: PluginCall) = bg(call) {
         Store.write(context, call.getString("key")!!, call.getString("state")!!); Store.write(context, "plan", call.getString("plan")!!); Store.dropPresses(context, Store.parse(call.getString("done"))); Notifier.schedule(context); null
     }
-    @PluginMethod fun takeActions(call: PluginCall) = bg(call) { NotificationManagerCompat.from(context).cancelAll(); JSObject().put("items", JSONArray(Store.presses(context).map { JSONObject().put("id", it.id).put("at", it.at).put("act", it.act) }).toString()) }
+    @PluginMethod fun takeActions(call: PluginCall) = bg(call) { NotificationManagerCompat.from(context).cancelAll(); val skew = Clock.now(context).skew; JSObject().put("items", JSONArray(Store.presses(context).map { JSONObject().put("id", it.id).put("at", it.at + skew).put("act", it.act) }).toString()) }
+    /** The clock of the phone and by how much it was turned by hand. */
+    @PluginMethod fun clock(call: PluginCall) = bg(call) { Clock.now(context).let { JSObject().put("now", it.wall).put("skew", it.skew) } }
 
     @PluginMethod fun notifyState(call: PluginCall) { call.resolve(JSObject().put("granted", Notifier.allowed(context)).put("asked", false).put("exact", Build.VERSION.SDK_INT < 31 || context.getSystemService(android.app.AlarmManager::class.java).canScheduleExactAlarms())) }
     @PluginMethod fun requestNotify(call: PluginCall) { if (Build.VERSION.SDK_INT < 33 || getPermissionState("notify") == PermissionState.GRANTED) call.resolve(JSObject().put("granted", Notifier.allowed(context))) else requestPermissionForAlias("notify", call, "answered") }

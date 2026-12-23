@@ -11,7 +11,7 @@ import { bypassPlan, HOUR, hwAt, lossAt, MIN, nextMoment, repairEnd, repairStage
 import { hash01, nextRand } from './rng'
 import { DAY, inService, Journal, SERVICES } from './journal'
 import { shiftWorld } from './clock'
-import { ATK, ATTACKS, canAct, courseOf, DEFENCE_NAME, GROUPS, GUARD, isAttack, makeAtk, stageAt, STAGES, valueAt } from './attacks'
+import { ATK, ATTACKS, canAct, courseOf, DEFENCE_NAME, GROUPS, GUARD, isAttack, makeAtk, stageAt, STAGES, valueAt, dutyAct } from './attacks'
 import { CH, Metrics } from './metrics'
 import { AppModel, APPS } from './apps'
 import { Sites } from './sites'
@@ -285,7 +285,7 @@ export class Sim {
     if (ids.length > 1) this.emit({ e: 'toast', tone: n ? 'ok' : 'info', text: n ? `${GUARD[g].name}: ставим на ${n} ${n === 1 ? 'объект' : 'объектов'}` : 'Там это уже есть' }); void last; return n
   }
   private atkSettle(i: Incident) {
-    const t = this.s.time; if (!i.start && t >= i.at + i.duty) this.defend(i.id, courseOf(i).stage.length > 3 && ATK[i.kind as AttackKind].acts.restore ? 'restore' : ATK[i.kind as AttackKind].acts.repel ? 'repel' : 'isolate', true)
+    const t = this.s.time; if (!i.start && t >= i.at + i.duty) this.defend(i.id, dutyAct(i), true)
     const c = courseOf(i), k = stageAt(c, t), n = ATK[i.kind as AttackKind]
     while (i.stage < k) { i.stage++; if (!c.stage.some(x => x[1] === i.stage)) continue; const text = i.stage < 4 ? n.texts[i.stage] : c.heal ? 'Чужих выгнали, чиним испорченное' : 'Атака отбита'; i.log.push({ t, text }); this.emit({ e: 'stage', id: i.id, text: i.stage < 4 ? `${STAGES[i.stage]}: ${text.toLowerCase()}` : text }); this.dirty = true; this.voice?.attack(i, i.stage) }
     c.hits.forEach((x, q) => { if (x === t || (x < t && x > t - 1)) { i.log.push({ t, text: `Заражён ещё один узел: ${this.name(i.atk!.inf[q].id)}` }); this.dirty = true } })
@@ -550,7 +550,7 @@ export class Sim {
     this.replaying = false; s.savedAt = 0; this.updateNet(); this.flow(); this.checkAchievements(); this.watched = s.time; this.prune()
     return { from, items: s.history.slice(cut + 1), spawned: s.stats.total - total }
   }
-  private press(a: NativeAction) { if (a.act === 'repel') this.defend(a.id, 'repel'); else if (a.act === 'by') this.detour(a.id); else this.fix(a.id) }
+  private press(a: NativeAction) { if (a.act === 'by') this.detour(a.id); else this.fix(a.id) }
 
   // ------------------------------------------------------------------ player commands on objects
   /** Orders work on an object. Every job takes a realistic time. */

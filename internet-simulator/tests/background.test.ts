@@ -7,12 +7,12 @@ const set = { ...DEFAULTS.notify, quiet: false, maxPerDay: 50 }
 const away = (seed: number, freq: 'often' | 'real' = 'often') => { const s = sim(seed); s.setFreq(freq); return s }
 describe('фоновый план', () => {
   test('состояние после возвращения совпадает с планом и уведомлениями, старый мир переходит на время устройства', () => {
-    const s = away(11); play(s, 40 * M, 60); const now = T0 + 5e7, planned = s.plan(now), plan = buildNotes(s, planned, set, now), json = JSON.stringify(s.s), offset = now - s.s.time
+    const old = away(11); play(old, 40 * M, 60); const now = T0 + 5e7, s = load(JSON.stringify(old.s)); s.resume(now, []); expect(s.s.time).toBe(now); const planned = s.plan(now), plan = buildNotes(s, planned, set, now), json = JSON.stringify(s.s), offset = 0
     expect(planned.length).toBeGreaterThan(100); const t = load(json), back = now + 30 * H; t.resume(back, []); expect(t.s.time).toBe(back) // мир версии 1.1 со своим временем встал на часы устройства, все расстояния во времени сохранились
     const due = planned.filter(p => p.at + offset <= t.s.time); expect(due.length).toBeGreaterThan(5)
     for (const p of due) {
       const h = t.s.history.find(x => x.id === p.id), i = t.s.incidents.find(x => x.id === p.id); expect(h || i, p.id).toBeTruthy(); expect(h ? h.people : i!.impact.people).toBe(p.impact.people); expect(h ? h.at : i!.at).toBe(p.at + offset)
-      const n = plan.tracks.find(x => x.id === p.id); if (n) { const c = course(n); expect(n.people).toBe(p.impact.people); expect(n.title).toBe(h ? h.title : i!.title); expect(n.text).toBe(h ? h.cause : i!.text); expect(n.at - offset).toBe(p.at); if (h) expect(h.end).toBe(c.end); else expect(c.end).toBeGreaterThan(back) }
+      const n = plan.tracks.find(x => x.id === p.id); if (n) { const c = course(n); expect(n.people).toBe(p.impact.people); expect(n.title).toBe(h ? h.title : i!.title); expect(n.text).toBe(h ? h.cause : i!.text); expect(n.at - offset).toBe(p.at); if (h) expect(h.end, h.kind).toBe(c.end); else expect(c.end).toBeGreaterThan(back) }
     }
   })
   test('кнопки в уведомлении: время обхода и ремонта совпадает с расчётом телефона', () => {

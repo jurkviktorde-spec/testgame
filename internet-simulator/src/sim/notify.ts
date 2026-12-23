@@ -1,10 +1,11 @@
 import { APP_IDX } from '../data/apps'
+import { actMs, ATK, courseOf, dutyAct, quickMs, threat } from './attacks'
 import { big, duration } from './format'
 import { MIN, repairEnd } from './repair'
 import type { NotifySettings } from './settings'
 import type { Sim } from './sim'
 import { hitLine, placeOf, VERB } from './sites'
-import type { Incident, PlannedIncident } from './types'
+import type { AttackKind, Incident, PlannedIncident } from './types'
 
 /**
  * Everything the Android side needs to know about one incident. Times are wall clock ms, durations are ms.
@@ -14,8 +15,11 @@ export interface Track {
   id: string; at: number; title: string; short: string; text: string; place: string; people: number; devices: number; servers: number
   duty: number; dutyBy: number; byMs: number; bk: number; stages: { n: string; ms: number }[]; start: number; by: number; mine: boolean
   lat: number; lon: number; line: number[]
+  atk?: AtkTrack
   sites: string /* the most noticeable sites in one line */; fav: FavHit[]
 }
+/** An attack: all that is needed to tell when it is beaten off after a press, see `course`. Durations count from the beginning of the attack. */
+export interface AtkTrack { act: 'repel' | 'isolate'; ms: number /* from the order until the attackers are out */; hurt: number /* from here on things have to be repaired, -1 = never */; stop: number /* it ends by itself */; tail: number; inf: number[]; rec: number; quick: number; over: number; end: number /* moments without a press */; level: number }
 /** A favourite site with its own notifications that this incident hits. `ok`: it recovers with the detour, not with the repair. */
 export interface FavHit { a: string; n: string; s: string; ok: boolean }
 export interface Note { id: number; at: number; tracks: number[] }
@@ -30,10 +34,22 @@ export function trackOf(sim: Sim, i: Incident, shift: number): Track {
   const cable = sim.w.cable(i.target), line: number[] = []
   if (cable && i.seg >= 0) { const q = cable.segs[i.seg].p, step = Math.max(1, Math.ceil(q.length / 2 / 50)) * 2; for (let k = 0; k < q.length; k += step) line.push(q[k], q[k + 1]); line.push(q[q.length - 2], q[q.length - 1]) }
   const hits = sim.sites.ofIncidentHits(i), bells = sim.s.bells ?? [], fav = bells.length ? hits.filter(h => bells.includes(h.id) && h.world > 0).map(h => ({ a: h.id, n: h.name, s: VERB[h.world] + placeOf(h), ok: sim.sites.backByDetour(i, h.i) })) : []
-  return { id: i.id, at: i.at + shift, title: i.title, short: sim.name(i.target), text: i.text, place: i.place, people: i.impact.people, devices: i.impact.devices, servers: i.impact.servers, duty: i.duty, dutyBy: i.dutyBy, byMs: i.byMs, bk: i.bk, stages: i.stages.map(s => ({ n: s.name, ms: s.ms })), start: i.start ? i.start + shift : 0, by: i.by ? i.by + shift : 0, mine: !!(i.byPlayer || i.byPlayerBy), lat: +i.lat.toFixed(3), lon: +i.lon.toFixed(3), line, sites: hitLine(hits), fav }
+  return { id: i.id, at: i.at + shift, title: i.title, short: sim.name(i.target), text: i.text, place: i.place, people: i.impact.people, devices: i.impact.devices, servers: i.impact.servers, duty: i.duty, dutyBy: i.dutyBy, byMs: i.byMs, bk: i.bk, stages: i.stages.map(s => ({ n: s.name, ms: s.ms })), start: i.start ? i.start + shift : 0, by: i.by ? i.by + shift : 0, mine: !!(i.byPlayer || i.byPlayerBy), ...(i.atk ? { atk: atkOf(i, shift) } : {}), lat: +i.lat.toFixed(3), lon: +i.lon.toFixed(3), line, sites: hitLine(hits), fav }
+}
+const WAIT = 45 * MIN
+function atkOf(i: Incident, shift: number): AtkTrack {
+  const a = i.atk!, def = ATK[i.kind as AttackKind], act = def.acts.repel ? 'repel' : 'isolate', c = courseOf(i), own = !i.start && c.over > i.at + i.duty ? courseOf({ kind: i.kind, r: i.r, at: i.at, atk: { ...a, acts: { ...a.acts, [dutyAct(i)]: i.at + i.duty } } }) : c, hurt = c.stage.find(x => x[1] === 3)
+  return { act, ms: actMs(i, act), hurt: a.rec && hurt ? hurt[0] - i.at : -1, stop: c.over - i.at, tail: c.end - c.over, inf: c.hits.filter(t => t < Infinity).map(t => t - i.at), rec: Math.round(a.rec * (a.acts.trace ? 0.85 : 1)), quick: Math.round(quickMs(a)), over: own.over + shift, end: own.end + shift, level: threat(i.impact.people) }
 }
 /** The course of a repair as the native side calculates it: when people come back and when everything works. */
 export function course(t: Track, start = t.start, by = t.by) {
+  const x = t.atk
+  if (x) {
+    if (t.start || !start || start >= t.at + t.duty) return { start: t.start || t.at + t.duty, by: x.over, back: x.over, end: x.end }
+    const p = start - t.at, cut = x.act === 'isolate', out = Math.min(x.stop, p + x.ms), last = cut ? Math.min(p, out) : out
+    const tEnd = x.hurt >= 0 && last >= x.hurt ? Math.round(out + WAIT + x.rec * (1 + x.inf.filter(v => v < last).length * 0.06) * (cut ? 0.7 : 1)) : out + (out === x.stop ? x.tail : x.quick)
+    return { start, by: t.at + out, back: t.at + out, end: t.at + Math.round(tEnd) }
+  }
   const s = start || t.at + t.duty, b = by || t.at + t.dutyBy, end = s + t.stages.reduce((a, x) => a + x.ms, 0), back = b + t.byMs
   return { start: s, by: b, back: back < end ? back : end, end }
 }

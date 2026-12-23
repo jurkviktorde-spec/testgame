@@ -103,6 +103,10 @@ export interface Course {
 }
 const known = new WeakMap<object, { key: string; c: Course }>()
 export const actMs = (i: Pick<Incident, 'kind' | 'r'>, a: Defence) => { const e = ATK[i.kind as AttackKind].acts[a]; return e ? Math.round((e.min[0] + (e.min[1] - e.min[0]) * hash01(`${i.r.toFixed(6)}:${a}`)) * MIN) : 0 }
+/** How long it takes to calm down when nothing is broken. */
+export const quickMs = (a: Atk) => Math.max(3 * MIN, Math.min(18 * MIN, a.d[1] * 0.4))
+/** What the crew on duty does when nobody has answered. */
+export const dutyAct = (i: Pick<Incident, 'kind'>): Defence => { const x = ATK[i.kind as AttackKind].acts; return x.restore ? 'restore' : x.repel ? 'repel' : 'isolate' }
 /** Everything about an attack follows from its plan and from the pressed buttons. */
 export function courseOf(i: Pick<Incident, 'kind' | 'r' | 'at' | 'atk'>): Course {
   const a = i.atk!, key = `${i.at}|${JSON.stringify(a.acts)}`, have = known.get(a); if (have?.key === key) return have.c
@@ -118,7 +122,7 @@ export function courseOf(i: Pick<Incident, 'kind' | 'r' | 'at' | 'atk'>): Course
   if (heal) out = Math.min(out, hurtBefore(heal.at) ? heal.at : Math.min(early, Math.max(heal.at, hurtBefore(early) ? r3 : early)))
   const broken = hurtBefore(out), begin = broken ? (heal && heal.at <= out ? out : heal ? Math.max(out, heal.at) : out + 45 * MIN) : 0, begun = heal && broken ? Math.min(begin, Math.max(out, heal.at)) : begin
   const inf = a.inf.map(x => { const t = real(x.t); return t < Math.min(out, freeze) ? T0 + t : Infinity }), many = 1 + inf.filter(x => x < Infinity).length * 0.06
-  const recMs = broken ? a.rec * many * (cut ? 0.7 : 1) * (foundAt < Infinity ? 0.85 : 1) : 0, quick = Math.max(3 * MIN, Math.min(18 * MIN, a.d[1] * 0.4)), end = broken ? begun + recMs : Math.min(out + quick, Math.max(out + MIN, r4 === out ? real(rest) : Infinity))
+  const recMs = broken ? a.rec * many * (cut ? 0.7 : 1) * (foundAt < Infinity ? 0.85 : 1) : 0, quick = quickMs(a), end = Math.round(broken ? begun + recMs : Math.min(out + quick, Math.max(out + MIN, r4 === out ? real(rest) : Infinity)))
   const base = (o: number) => { const l = (x0: number, y0: number, x1: number, y1: number) => y0 + ((y1 - y0) * (o - x0)) / Math.max(1, x1 - x0); return o <= 0 ? 0 : o < T1 ? l(0, 0, T1, 0.015) : o < T2 ? l(T1, 0.015, T2, 0.13) : o < T3 ? l(T2, 0.13, T3, 0.5) : o < full ? l(T3, 0.5, full, 1) : 1 }
   const damps = done.filter(x => x.e.e === 'damp').map(x => ({ a: x.at, b: x.at + x.ms, k: x.e.k! })), damp = (t: number) => damps.reduce((v, d) => v * (t <= d.a ? 1 : t >= d.b ? d.k : 1 - ((1 - d.k) * (t - d.a)) / (d.b - d.a)), 1)
   const calm = (t: number) => base(own(Math.min(t, freeze))) * damp(t), off = (t: number) => (cut && t >= cut.at + 1 && t < out ? 1 : 0), last = Math.max(calm(out), off(out - 1) ? 0.45 : 0)
