@@ -67,6 +67,7 @@ export interface ManualOff { at: number; w: number /* 0..1, how much of the obje
 export interface JournalEntry {
   i: string; t: string /* target id */; k: IncidentKind; a: number; b: number /* 0 = still going on */; w: number; m?: 1 /* manual */
   eff: number /* severity integrated over time, ms */; h: number[] /* time, eff pairs at every change of course */; ws: number /* share of people online in the world */; c: [number, number][] /* country index, share */; p: number; n: string /* title */
+  ap?: [number, number][] /* position of a site in APPS, share of its requests that failed */
 }
 export interface OldEntity { n: number; m: number; down: number; manual: number; longest: number; fixSum: number; days: Record<number, [number, number, number]> /* day -> ms down, ms manual, incidents */ }
 
@@ -81,4 +82,7 @@ export interface GameState {
   ach: Record<string, number>; fav: string[]; scenario: ScenarioRun | null; sandbox: boolean
   savedAt: number /* wall clock of the save */; planId: string
   intro: boolean
+  /** Sites and functions broken by hand in chaos mode: "youtube" or "youtube:upload". Absent in saves of version 1.0. */
+  breaks?: Record<string, { at: number; j: string; up?: { a: number; b: number } }>
+  bells?: string[] /* favourite sites with their own notifications */
 }

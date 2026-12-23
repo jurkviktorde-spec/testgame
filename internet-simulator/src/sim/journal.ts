@@ -1,3 +1,4 @@
+import { APP_IDX, APPS } from '../data/apps'
 import { KINDS } from './kinds'
 import { groupOf } from './names'
 import type { GameState, JournalEntry, OldEntity } from './types'
@@ -25,7 +26,7 @@ export interface Bar { a: number; b: number; up: number; auto: number; n: number
  * Every uptime figure is calculated from the event journal and nothing else.
  *   object (node, cable): any incident counts in full, a manual switch-off counts by the part that is off, overlaps are not counted twice;
  *   world, country, provider, service: incidents count by the share of people or capacity they took away.
- * Entity ids: node and cable ids, "world", "c:DE", "p:aws", "s:video".
+ * Entity ids: node and cable ids, "world", "c:DE", "p:aws", "s:video", "a:youtube".
  */
 export class Journal {
   private srvSum = new Map<string, number>(); private svc = new Map<string, number>()
@@ -36,11 +37,12 @@ export class Journal {
       if (n.t === 'dns' || n.t === 'cdn') this.svc.set(n.t, (this.svc.get(n.t) ?? 0) + n.srv ** 0.6)
     }
   }
-  isObject(id: string) { return !(id === 'world' || id.startsWith('c:') || id.startsWith('p:') || id.startsWith('s:')) }
+  isObject(id: string) { return !(id === 'world' || id.startsWith('c:') || id.startsWith('p:') || id.startsWith('s:') || id.startsWith('a:')) }
   /** Which part of an entity a journal entry takes away, 0..1. */
   weight(e: JournalEntry, id: string): number {
     if (this.isObject(id)) return e.t === id ? e.w : 0
     if (id === 'world') return e.ws
+    if (id.startsWith('a:')) { const k = APP_IDX.get(id.slice(2)); return e.ap?.find(x => x[0] === k)?.[1] ?? 0 }
     if (id.startsWith('c:')) { const ci = this.w.data.countries.findIndex(c => c.cc === id.slice(2)); return e.c.find(x => x[0] === ci)?.[1] ?? 0 }
     const n = this.w.node(e.t); if (!n) return 0
     if (id.startsWith('p:')) { const g = id.slice(2); return groupOf(n) === g ? (e.w * n.srv) / (this.srvSum.get(g) || 1) : 0 }
@@ -110,7 +112,7 @@ export class Journal {
     const go = s.journal.filter((e, i) => e.b && (e.b < limit || i < over)); if (!go.length) return
     const set = new Set(go), ids = ['world', ...SERVICES.map(v => 's:' + v.id)]
     for (const e of go) {
-      const n = this.w.node(e.t), targets = [e.t, ...ids, ...(n ? ['p:' + groupOf(n)] : []), ...e.c.map(([c]) => 'c:' + this.w.data.countries[c].cc)]
+      const n = this.w.node(e.t), targets = [e.t, ...ids, ...(n ? ['p:' + groupOf(n)] : []), ...e.c.map(([c]) => 'c:' + this.w.data.countries[c].cc), ...(e.ap ?? []).map(([k]) => 'a:' + APPS[k].id)].filter(x => !x.startsWith('a:') || APP_IDX.has(x.slice(2)))
       for (const id of new Set(targets)) {
         const w = this.weight(e, id); if (w <= (this.isObject(id) ? 0 : 0.0002)) continue
         const o: OldEntity = (s.old[id] ??= { n: 0, m: 0, down: 0, manual: 0, longest: 0, fixSum: 0, days: {} }), len = e.b - e.a, total = (this.isObject(id) ? len : e.eff) * w

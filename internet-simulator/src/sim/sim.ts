@@ -10,6 +10,9 @@ import { bypassPlan, HOUR, hwAt, lossAt, MIN, nextMoment, repairEnd, repairStage
 import { hash01, nextRand } from './rng'
 import { DAY, inService, Journal, SERVICES } from './journal'
 import { CH, Metrics } from './metrics'
+import { AppModel, APPS } from './apps'
+import { Sites } from './sites'
+import { fnsOf } from '../data/apps'
 import { ACHIEVEMENTS } from './achievements'
 import { CONSTELLATIONS } from './sats'
 import { SCENARIOS } from './scenarios'
@@ -47,7 +50,7 @@ export class Sim {
   w: World; net: Network; s: GameState
   events: SimEvent[] = []
   demand: Float64Array; offline: Float64Array
-  journal: Journal; metrics: Metrics
+  journal: Journal; metrics: Metrics; sites: Sites
   private undoStack: { label: string; prev: Prev; at: number } | null = null
   load: LoadModel; private hot = new Map<string, { since: number; warned: number }>(); private watched = 0
   totalDemand = 0; totalOffline = 0; totalOfflineDev = 0; serversDown = 0
@@ -62,10 +65,10 @@ export class Sim {
     this.w = share ? share.w : new World(data, state.custom); this.load = share ? share.load : new LoadModel(this.w); this.net = share ? share.net : this.newNet()
     this.journal = new Journal(state, this.w); this.metrics = share ? share.metrics : new Metrics(this.entityIds());
     this.demand = new Float64Array(data.countries.length); this.offline = new Float64Array(data.countries.length); this.retry = new Float64Array(data.countries.length)
-    this.recomputeOffs()
+    this.sites = new Sites(this, share ? share.sites.model : new AppModel(this.w)); this.recomputeOffs()
   }
   private newNet() { const day = Date.UTC(2026, 2, 11); return new Network(this.w, HOURS.map(h => this.load.normalAll(day + h * HOUR).traffic.map(v => v * MBPS_PER_USER * 1e-6 * (1 - CACHE)))) }
-  entityIds() { return [...new Set(this.w.nodes.map(n => 'p:' + groupOf(n))), ...this.w.nodes.map(n => n.id), ...this.w.cables.map(c => c.id), ...this.data.countries.map(c => 'c:' + c.cc), ...SERVICES.map(v => 's:' + v.id)] }
+  entityIds() { return [...new Set(this.w.nodes.map(n => 'p:' + groupOf(n))), ...this.w.nodes.map(n => n.id), ...this.w.cables.map(c => c.id), ...this.data.countries.map(c => 'c:' + c.cc), ...SERVICES.map(v => 's:' + v.id), ...APPS.map(a => 'a:' + a.id)] }
   // ------------------------------------------------------------------ helpers
   private base = new Map<string, NodeState>()
   private rand() { return nextRand(this.s) }
@@ -210,12 +213,14 @@ export class Sim {
     const n = this.w.node(i.target), st = n ? this.ns(i.target) : { redun: 1, staff: 20, racks: 0 }, c = this.data.countries[i.impact.by[0]?.[0] ?? 0]
     return repairStages(this.w, i, i.impact, m, st, n ? localHour(this.data.countries.find(x => x.cc === n.cc) ?? c, i.at) : 12, crews)
   }
+  /** Which sites an incident hits, for the journal. */
+  protected siteShares(i: Incident): [number, number][] | undefined { const l = this.sites.shares(this.sites.ofIncidentHits(i)); return l.length ? l : undefined }
   spawn(p: PlannedIncident, bg = false, manual = false): Incident {
     const inc = this.make(p, bg); inc.manual = manual; this.s.incidents.push(inc)
     const st = this.s.stats
     { st.total++; st.byKind[p.kind] = (st.byKind[p.kind] ?? 0) + 1; st.bestGap = Math.max(st.bestGap, p.at - st.lastBad); st.lastBad = p.at; this.dayStat(p.at).n++ }
     if (!st.biggest || inc.impact.people > st.biggest.people) st.biggest = { title: inc.title, people: inc.impact.people, at: inc.at }
-    this.s.journal.push({ i: inc.id, t: inc.target, k: inc.kind, a: inc.at, b: 0, w: 1, eff: 0, h: [], ws: inc.impact.people / Math.max(1, this.totalDemand), c: inc.impact.by.slice(0, 60).map(([c, n]) => [c, round4(n / Math.max(1, this.demand[c]))]), p: inc.impact.people, n: inc.title })
+    this.s.journal.push({ i: inc.id, t: inc.target, k: inc.kind, a: inc.at, b: 0, w: 1, eff: 0, h: [], ws: inc.impact.people / Math.max(1, this.totalDemand), c: inc.impact.by.slice(0, 60).map(([c, n]) => [c, round4(n / Math.max(1, this.demand[c]))]), p: inc.impact.people, n: inc.title, ap: this.siteShares(inc) })
     this.addNews('bad', `${inc.title}. ${inc.text}.`, undefined, inc.id, p.at)
     if (this.w.cable(p.target)) this.setCable(p.target, { wear: Math.min(1, this.cs(p.target).wear + 0.1) }); else this.setNode(p.target, { wear: Math.min(1, this.ns(p.target).wear + 0.08) })
     this.dirty = true; this.recount()
@@ -299,6 +304,7 @@ export class Sim {
     // Simpson's rule is exact here because the loss is a product of two straight ramps between the stops
     for (const i of this.s.incidents) { const e = this.entry(i.id); if (e) e.eff += (dt / 6) * (lossAt(i, t) + 4 * lossAt(i, t + dt / 2) + lossAt(i, t + dt)) }
     for (const id in this.s.offs) { const e = this.entry(this.s.offs[id].j); if (e) e.eff += (dt / 2) * (this.offFactor(id, t) + this.offFactor(id, t + dt)) }
+    for (const k in this.s.breaks) { const e = this.entry(this.s.breaks[k].j); if (e) e.eff += (dt / 2) * (this.sites.breakFactor(k, t) + this.sites.breakFactor(k, t + dt)) }
   }
   /** Moves the world to `target`, stopping exactly at every change: stage ends, detours, planned incidents, finished works, button presses. */
   private run(target: number, o: { step?: number; actions?: NativeAction[]; out?: PlannedIncident[]; each?: (dt: number) => void } = {}) {
@@ -309,6 +315,7 @@ export class Sim {
       for (const i of s.incidents) next = Math.min(next, nextMoment(i, t))
       for (const j of s.jobs) if (j.end > t) next = Math.min(next, j.end)
       if (this.booting) for (const id in s.offs) { const u = s.offs[id].up; if (u && u.b > t) next = Math.min(next, u.b) }
+      for (const k in s.breaks) { const u = s.breaks[k].up; if (u) { if (u.b > t) next = Math.min(next, u.b); const x = Math.round(u.a + (u.b - u.a) * 0.35); if (x > t) next = Math.min(next, x) } }
       next = Math.min(next, Math.max(t, s.queue.length ? s.queue[0].at : s.nextAt)); if (ai < act.length) next = Math.min(next, Math.max(t, act[ai].at))
       const dt = next - t; if (dt > 0) { this.integrate(dt); s.time = next }
       this.settle()
@@ -334,6 +341,7 @@ export class Sim {
       }
     }
     if (this.booting) for (const id of Object.keys(s.offs)) { const u = s.offs[id].up; if (u && t >= u.b) this.arrive(id) }
+    for (const k of Object.keys(s.breaks ?? {})) { const u = s.breaks![k].up; if (u && t >= u.b) this.healed(k) }
     for (const j of [...s.jobs]) if (t >= j.end) { s.jobs = s.jobs.filter(x => x !== j); this.finish(j) }
   }
   private turning(i: Incident, t: number) { return i.by && (t === i.by + Math.round(i.byMs * 0.35) || t === i.by + i.byMs || t === i.by) || (i.start && (t === repairEnd(i) || t === repairEnd(i) - i.stages[i.stages.length - 1].ms)) || nextMoment(i, t - 1) <= t }
@@ -585,6 +593,25 @@ export class Sim {
     })
   }
 
+  // ------------------------------------------------------------------ breaking and mending sites by hand
+  /** Breaks a whole site ("youtube") or one function ("youtube:upload"). */
+  breakSite(key: string) {
+    const [a, f] = key.split(':'), i = APPS.findIndex(x => x.id === a), b = (this.s.breaks ??= {}); if (i < 0) return
+    if (b[key]) { if (b[key].up) { delete b[key].up; this.sites.drop() } return }
+    const name = f ? `${APPS[i].name}: ${this.fnName(key)}` : APPS[i].name, j = `m${this.s.nextId++}`; b[key] = { at: this.s.time, j }; this.sites.drop(); const e = this.sites.model.app(i, this.sites.model.health([{ id: 'a:' + key, kind: 'break', k: 1, hit: [] }]), this.s.time).e
+    this.s.journal.push({ i: j, t: 'a:' + key, k: 'off', a: this.s.time, b: 0, w: 1, m: 1, eff: 0, h: [], ws: 0, c: [], p: 0, n: f ? `Функция сломана вручную: ${name}` : `Сайт сломан вручную: ${name}`, ap: [[i, Math.min(1, round4(e))]] })
+    this.addNews('bad', f ? `${name} не работает: её сломали в режиме «Хаос».` : `${name} не работает: его сломали в режиме «Хаос».`)
+  }
+  fnName(key: string) { const [a, f] = key.split(':'), d = APPS.find(x => x.id === a); return d ? fnsOf(d).find(x => x.id === f)?.name ?? '' : '' }
+  /** Mending takes a while and people come back gradually. */
+  mendSite(key: string) { const x = this.s.breaks?.[key]; if (!x || x.up) return; const ms = this.sites.repairMs(key); x.up = { a: this.s.time, b: this.s.time + ms }; this.emit({ e: 'toast', text: `Чиним. Всё заработает примерно через ${duration(Math.ceil(ms / MIN) * MIN)}`, tone: 'ok' }) }
+  private healed(key: string) {
+    const x = this.s.breaks![key], e = this.entry(x.j), [a] = key.split(':'), name = APPS.find(y => y.id === a)?.name ?? a; if (e) e.b = this.s.time; delete this.s.breaks![key]
+    this.addNews('good', `${name}: ${key.includes(':') ? `функция «${this.fnName(key)}» снова работает` : 'сайт снова работает'}.`); this.emit({ e: 'job', id: 'a:' + a, text: `${name} снова работает` })
+  }
+  /** Shares of the sites for objects that were just switched off together. */
+  private noteSites(ids: string[]) { const l = ids.filter(id => this.s.offs[id]); if (!l.length) return; const m = this.sites.splitOffs(l); for (const [id, ap] of m) { const e = this.entry(this.s.offs[id].j); if (e && ap.length) e.ap = ap } }
+
   // ------------------------------------------------------------------ switching things off by hand
   isOn(id: string) { return id.startsWith('c:') ? !this.s.offs[id] : this.w.cable(id) ? this.cs(id).on : this.ns(id).on }
   /** Racks hold 40 servers, halls up to 120 racks. */
@@ -634,8 +661,9 @@ export class Sim {
   forecast(ids: string[]) {
     const C = this.data.countries, add = new Float64Array(C.length); let servers = 0
     for (const id of ids) { if (!this.isOn(id)) continue; const o = this.offOf(id, 1 - (this.w.node(id) ? this.cutShare(id) : 0)); servers += o.servers; for (const [c, v] of o.by) add[c] += v; this.assumed.push(id) }
+    const hits = this.sites.forecast(ids.filter(id => this.isOn(id)).map(id => ({ id, w: 1, by: this.offOf(id, 1).by })))
     this.assumed = []; let people = 0, devices = 0; for (let c = 0; c < C.length; c++) { const p = Math.max(0, Math.min(this.demand[c] * 0.97 - this.offline[c], add[c] * this.demand[c])); people += p; devices += p * C[c].dev }
-    return { people: Math.round(people), devices: Math.round(devices), servers }
+    return { people: Math.round(people), devices: Math.round(devices), servers, sites: hits.map(({ id, name, world, worst, n }) => ({ id, name, world, worst, n })) }
   }
   groupIds(g: string): string[] {
     if (g.startsWith('c:')) { const cc = g.slice(2); return [...this.w.nodes.filter(n => n.cc === cc && n.t !== 'sat').map(n => n.id), g] }
@@ -654,6 +682,7 @@ export class Sim {
       else if (id.startsWith('c:')) this.track(id, 1, `Страна отключена вручную: ${this.data.countries.find(c => 'c:' + c.cc === id)?.name}`)
       else { if (this.w.cable(id)) this.setCable(id, { on: false }); else this.setNode(id, { on: false }); this.applySwitch(id) }
     }
+    if (n && !on) this.noteSites(Object.keys(prev))
     if (n) this.afterSwitch(prev, on ? `${label}: ${n > 1 ? 'всё заработает' : 'заработает'} примерно через ${duration(Math.ceil(longest / MIN) * MIN)}` : label); return n
   }
   private keep(id: string) { const n = this.s.nodes[id]; return { on: this.isOn(id), cut: n?.cut, off: this.s.offs[id] ? structuredClone(this.s.offs[id]) : null } }
@@ -670,7 +699,7 @@ export class Sim {
   /** Switches a hall ("3"), a rack ("3.17") or one server ("3.17.5"). Off is immediate, on takes minutes. */
   switchPart(id: string, key: string, on: boolean, label: string) {
     const prev = { [id]: this.keep(id) }, st = this.ns(id), off = this.s.offs[id], pending = off?.up ? off.up.cut ?? [] : null
-    if (!on) { const up = off?.up; this.setNode(id, { cut: this.cutWith(id, st.cut, key, false) }); this.applySwitch(id); if (up && this.s.offs[id]) this.startUp(id, up.b - this.s.time, this.cutWith(id, pending!, key, false), this.relOf(id, this.cutWith(id, pending!, key, false))); this.afterSwitch(prev, label); return }
+    if (!on) { const up = off?.up; this.setNode(id, { cut: this.cutWith(id, st.cut, key, false) }); this.applySwitch(id); this.noteSites([id]); if (up && this.s.offs[id]) this.startUp(id, up.b - this.s.time, this.cutWith(id, pending!, key, false), this.relOf(id, this.cutWith(id, pending!, key, false))); this.afterSwitch(prev, label); return }
     if (!off || !st.on) return
     const next = this.cutWith(id, pending ?? st.cut, key, true), ms = this.bootMs(id, key); this.startUp(id, ms, next, this.relOf(id, next)); this.afterSwitch(prev, `${label}: заработает примерно через ${duration(Math.ceil(ms / MIN) * MIN)}`)
   }
@@ -701,11 +730,12 @@ export class Sim {
     let l = 0; C.forEach((c, i) => { const max = (c.pop * c.share) / 100; put('c:' + c.cc, Math.min(1.3, L.countryLoad(i)), r?.latency[i] ?? 0, (this.demand[i] - this.offline[i]) / Math.max(1, max)); l += (r?.latency[i] ?? 0) * this.demand[i] })
     this.services().forEach((x, k) => put('s:' + x.id, L.svc[k], x.health * 1000, L.svcUsers[k] / 4e9))
     for (const id of M.ids) if (id.startsWith('p:')) { const g = L.groupLoad(id.slice(2)); put(id, g.load, g.temp, Math.min(2, g.users / 1e9)) }
+    this.sites.now().forEach((x, i) => put('a:' + APPS[i].id, x.e, x.t, x.users / Math.max(1, APPS[i].mau * 6e4)))
     M.record(this.s.time, v, [this.online, this.totalOffline, this.worldTraffic(), l / Math.max(1, this.totalDemand), this.worldLoad(), this.serversDown])
   }
 
   // ------------------------------------------------------------------ building
-  private rebuild() { this.w = new World(this.data, this.s.custom); this.load = new LoadModel(this.w); this.loadAt = 0; this.net = this.newNet(); this.journal = new Journal(this.s, this.w); for (const id of this.entityIds()) this.metrics.addId(id); this.recomputeOffs(); this.flow(); this.updateNet() }
+  private rebuild() { this.w = new World(this.data, this.s.custom); this.sites.model.w = this.w; this.sites.drop(); this.load = new LoadModel(this.w); this.loadAt = 0; this.net = this.newNet(); this.journal = new Journal(this.s, this.w); for (const id of this.entityIds()) this.metrics.addId(id); this.recomputeOffs(); this.flow(); this.updateNet() }
   private addSite(name: string, cc: string, lat: number, lon: number) {
     const S = this.w.sites.concat(), near = S.map((s, i) => [km(s.lat, s.lon, lat, lon), i]).sort((a, b) => a[0] - b[0])
     if (near[0][0] < 40) return near[0][1]
@@ -765,6 +795,7 @@ class ForkSim extends Sim {
   override dry(to: number, out: PlannedIncident[]) { super.dry(to, out) }
   override flow() { /* planning leaves the live load alone */ }
   override record() { /* and the recorded history */ }
+  protected override siteShares() { return undefined }
   override updateNet() { return this.net.last! }
 }
 type Prev = Record<string, { on: boolean; cut?: string[]; off: ManualOff | null }>
