@@ -13,6 +13,7 @@ export const worldData = data as unknown as WorldData
 export type Screen =
   | { k: 'object'; id: string } | { k: 'inc'; id: string } | { k: 'result'; item: HistoryItem } | { k: 'cluster'; ids: string[]; name: string } | { k: 'uptime'; id: string } | { k: 'job'; id: string } | { k: 'parts'; id: string }
   | { k: 'search'; pick?: 'compare' }
+  | { k: 'sites'; pick?: 'break' } | { k: 'site' | 'probe' | 'breakit'; id: string } | { k: 'country'; id: string; slot: 'a' | 'b' }
   | { k: 'menu' | 'layers' | 'build' | 'stats' | 'busiest' | 'offlist' | 'chaos' | 'scenarios' | 'awards' | 'news' | 'saves' | 'world' | 'settings' | 'about' | 'pro' | 'incidents' | 'ratings' | 'services' | 'notify' | 'rules' | 'bulk' | 'multi' | 'jobs' }
 export interface Placing { kind: 'dc' | 'cable'; a: { lat: number; lon: number; cc: string; city: string; id?: string } | null; b: { lat: number; lon: number; cc: string; city: string; id?: string } | null; size: number }
 export interface SlotInfo { id: string; name: string; at: number; fixed: number; days: number; freq: string }

@@ -1,5 +1,5 @@
 import { Check, CircleDot, Clock3, FastForward, HeartHandshake, MapPin, PartyPopper, Route, Share2, Ship, ShieldCheck, Star, Truck, Users, Wrench } from 'lucide-preact'
-import { useMemo } from 'preact/hooks'
+import { useMemo, useState } from 'preact/hooks'
 import { feel, live, nav, sfx, sim, ui, type Screen } from '../app/client'
 import { use } from '../app/store'
 import { big, duration, int, plural } from '../sim/format'
@@ -11,6 +11,7 @@ import { Chart } from './chart'
 import { chipState, worst } from './hud'
 import { Btn, countryName, Empty, Fact, gameNow, Head, kindOf, nameOf, Num, objRow, Row, Section, TYPE_ICON, useAsk, useTick } from './kit'
 import { shareCard } from './share'
+import { StatusText } from './sites'
 import { whenText } from './words'
 
 const about = (ms: number) => duration(roughly(ms))
@@ -21,7 +22,7 @@ export function IncScreen({ id }: { id: string }) {
 }
 function Live({ i }: { i: Incident }) {
   const now = gameNow(), f = forecast(i, now), loss = lossAt(i, now), out = i.impact.people * loss, back = i.impact.people - out, detour = !!i.by && now >= i.by + i.byMs, def = KINDS[i.kind], ship = i.route?.kind === 'ship', C = live.v.w.data.countries
-  const hit = useAsk(() => sim.affected(i.id), [i.id]), curve = useAsk(() => sim.curve(i.id), [i.id], 1000), users = use(live, v => v.slow?.news) ?? [], said = users.filter(n => n.inc === i.id && n.kind === 'user').slice(-3)
+  const hit = useAsk(() => sim.siteHits(i.id), [i.id], 2000), [all, setAll] = useState(false), curve = useAsk(() => sim.curve(i.id), [i.id], 1000), users = use(live, v => v.slow?.news) ?? [], said = users.filter(n => n.inc === i.id && n.kind === 'user').slice(-3)
   const to = Math.max(now, i.at + 60000), line = useMemo(() => [{ name: 'Людей в сети', color: '#2FA597', p: (curve ?? []).map((v, k, a) => ({ t: i.at + ((to - i.at) * k) / Math.max(1, a.length - 1), v: v * i.impact.people })) }], [curve])
   const fix = (m?: string) => { sfx('fix'); feel('heavy'); void sim.fix(i.id, m) }, est = i.stages.reduce((a, s) => a + s.est, 0)
   return <>
@@ -43,7 +44,7 @@ function Live({ i }: { i: Incident }) {
       </div>
       <Section title="Падение и восстановление"><Chart label="Сколько задетых людей в сети" lines={line} from={i.at} to={to} f={big} h={120} max={i.impact.people} live /></Section>
       <Section title="Где задело">{i.impact.by.slice(0, 6).map(([c, p]) => <Row key={c} title={C[c].name} end={big(p * loss) === '0' ? 'в сети' : big(p * loss)} sub={`Задело ${big(p)}`} onClick={() => nav.open({ k: 'object', id: 'c:' + C[c].cc })} />)}{i.impact.by.length > 6 && <p class="note">И ещё {i.impact.by.length - 6} {plural(i.impact.by.length - 6, 'страна', 'страны', 'стран')}</p>}{!i.impact.by.length && <p class="note">Почти никто не заметил.</p>}</Section>
-      {!!hit?.length && <Section title="Какие сервисы тормозят"><div class="tags">{hit.map(s => <button type="button" key={s.id} onClick={() => nav.open({ k: 'object', id: 's:' + s.id })}>{s.name}</button>)}</div></Section>}
+      {!!hit?.list.length && <Section title="Пострадавшие сайты" end={String(hit.list.length)}><p class="lead">{hit.line}.</p><div class="hits">{hit.list.slice(0, all ? 200 : 8).map(x => <button type="button" key={x.id} onClick={() => { feel('tap'); nav.open({ k: 'site', id: x.id }) }}><span class="grow"><b>{x.name}</b><small>{x.world ? 'по всему миру' : x.where || `в ${x.n} ${plural(x.n, 'стране', 'странах', 'странах')}`}</small></span>{x.now || !x.bad ? <StatusText st={x.now} /> : <span class="st slow">ещё сбоит местами</span>}</button>)}</div>{hit.list.length > 8 && <Btn tone="quiet" onClick={() => setAll(!all)}>{all ? 'Свернуть' : `Показать все ${hit.list.length}`}</Btn>}</Section>}
       {!!said.length && <Section title="Что пишут люди">{said.map(n => <blockquote key={n.id}>{n.text}<cite>{n.who}</cite></blockquote>)}</Section>}
       <Section title="Что сломалось">{objRow(i.target)}</Section>
       <Log log={i.log} now={now} />

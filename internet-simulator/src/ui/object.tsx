@@ -9,6 +9,7 @@ import { MIN } from '../sim/repair'
 import { CONSTELLATIONS } from '../sim/sats'
 import { Chart } from './chart'
 import { chipState, tbps } from './hud'
+import { forecastText } from './sites'
 import { Btn, countryName, Empty, Fact, gameNow, Head, IconBtn, kindOf, loadTone, Meter, nameOf, Num, objRow, Row, Section, subOf, Trend, TYPE_ICON, useAsk, useTick } from './kit'
 
 const about = (ms: number) => duration(roughly(ms))
@@ -50,6 +51,7 @@ function Card({ id }: { id: string }) {
     {!!(inc || off) && <Row icon={LineChart} title="Uptime и графики" sub="История, сбои, сравнение с другими" end={uptimePct(c.uptime)} onClick={() => nav.open({ k: 'uptime', id })} />}
     {jobs.map(j => <Row key={j.id} icon={Hammer} title={j.name} sub={`Готово через ${about(j.end - now)}`} end="Перемотать" go={false} onClick={() => void sim.skip('job', j.id)} />)}
     {canSwitch && !allOff && f && f.people > 0 && <p class="lead">Если выключить, без связи останутся примерно {big(f.people)} {plural(f.people, 'человек', 'человека', 'человек')} и {big(f.devices)} устройств.</p>}
+    {canSwitch && !allOff && f && f.sites.length > 0 && <p class="lead">{forecastText(f.sites)}</p>}
     <div class="acts">
       {(n || cb) && !(inc && !inc.start) && !allOff && <Btn icon={Wrench} hint={inc ? 'Ремонт уже идёт' : `Профилактика: убрать износ ${pct(wear)}`} disabled={!!inc} sound={false} onClick={fix}>Починить</Btn>}
       {inc && !inc.by && <Btn icon={Route} hint="Люди вернутся в сеть за минуты" onClick={() => void sim.bypass(id)}>Обойти поломку</Btn>}

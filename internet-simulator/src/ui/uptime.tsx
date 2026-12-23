@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks'
 import { live, nav, sim, ui } from '../app/client'
 import { use } from '../app/store'
 import { big, duration, pct, plural, uptimePct } from '../sim/format'
+import { secs } from '../sim/apps'
 import { MIN } from '../sim/repair'
 import { Chart, SERIES } from './chart'
 import { tbps } from './hud'
@@ -18,6 +19,7 @@ function metrics(id: string): M[] {
   const load: M = { id: 'load', name: kind === 'cable' ? 'Занято' : 'Нагрузка', f: P, m: 0, k: one, max: 1 }
   if (kind === 'cable') return [up, load, { id: 'traffic', name: 'Трафик', f: P, m: 2, k: one }, { id: 'lat', name: 'Задержка', f: v => `${v.toFixed(1).replace('.', ',')} мс`, m: 1, k: one }]
   const users: M = { id: 'users', name: 'Люди', f: P, m: 2, k: one }
+  if (kind === 'site') return [up, { id: 'open', name: 'Время открытия', f: v => secs(v / 1000), m: 1, k: one }, { id: 'err', name: 'Ошибки', f: v => pct(v, 1), m: 0, k: one }, users]
   if (kind === 'country') return [up, load, users, { id: 'lat', name: 'Задержка', f: v => `${Math.round(v)} мс`, m: 1, k: one }]
   if (kind === 'service') return [up, load, users, { id: 'health', name: 'Доступность', f: P, m: 1, k: v => v / 1000, max: 1 }]
   return [up, load, users, { id: 'temp', name: 'Температура', f: v => `${v.toFixed(1).replace('.', ',')}°`, m: 1, k: one, min0: 15 }]
@@ -44,10 +46,10 @@ export function Uptime({ id }: { id: string }) {
     {days && span !== 0 && <p class="note">За всё время: {uptimePct(days.stats.uptime)}, без ручных отключений {uptimePct(days.stats.uptimeAuto)}.</p>}
   </div><footer class="foot"><Btn icon={ListOrdered} tone="main" class="big" onClick={() => nav.open({ k: 'ratings' })}>Рейтинг надёжности</Btn></footer></>
 }
-type RK = 'nodes' | 'cables' | 'providers' | 'countries' | 'services'
+type RK = 'sites' | 'nodes' | 'cables' | 'providers' | 'countries' | 'services'
 export function Ratings() {
   const [k, set] = useState<RK>('nodes'), r = useAsk(() => sim.ranking(k), [k], 10000); use(live, v => v.w)
   const row = (x: { id: string; up: number; n: number }) => objRow(x.id, uptimePct(x.up), x.n ? `${x.n} ${plural(x.n, 'сбой', 'сбоя', 'сбоев')}` : 'ни одного сбоя', () => nav.open({ k: 'uptime', id: x.id }))
-  return <><Head icon={ChartLine} title="Рейтинг надёжности" sub="За всё время этого мира" /><div class="body"><Seg label="Что сравнить" items={[['nodes', 'Узлы'], ['cables', 'Кабели'], ['providers', 'Компании'], ['countries', 'Страны'], ['services', 'Сервисы']]} v={k} on={set} />
+  return <><Head icon={ChartLine} title="Рейтинг надёжности" sub="За всё время этого мира" /><div class="body"><Seg label="Что сравнить" items={[['nodes', 'Узлы'], ['cables', 'Кабели'], ['providers', 'Компании'], ['countries', 'Страны'], ['sites', 'Сайты'], ['services', 'Виды сервисов']]} v={k} on={set} />
     {r && <><Section title="Чаще всего подводят">{r.worst.length ? r.worst.map(row) : <Empty icon={Activity}>Пока ничего не ломалось.</Empty>}</Section><Section title="Самые надёжные" end={`${r.perfect} из ${r.total} без единого сбоя`}>{r.best.map(row)}</Section></>}</div></>
 }

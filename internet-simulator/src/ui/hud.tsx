@@ -1,4 +1,4 @@
-import { Bell, FastForward, Hammer, Hourglass, Layers, Menu, Pause, Play, Power, Route, Search, Square, TrendingUp, Undo2, Wrench, Zap, BarChart3, X, ShieldCheck, TriangleAlert } from 'lucide-preact'
+import { Bell, FastForward, Globe, Hammer, Hourglass, Layers, Menu, Pause, Play, Power, Route, Search, Square, TrendingUp, Undo2, Wrench, Zap, BarChart3, X, ShieldCheck, TriangleAlert } from 'lucide-preact'
 import { feel, live, nav, sfx, sim, toast, ui } from '../app/client'
 import { use } from '../app/store'
 import { big, duration, int, pct, plural } from '../sim/format'
@@ -54,10 +54,10 @@ export function mainAction(): Action {
 export function Main() { use(live, v => v.s); const a = mainAction(); return <Btn id="main" icon={a.icon} tone={a.tone} hint={a.hint} class="big" onClick={a.run} sound={false}>{a.name}</Btn> }
 
 export function Dock() {
-  const slow = use(live, v => v.slow), placing = use(ui, u => u.placing), picking = use(ui, u => u.picking); if (placing || picking) return null
-  return <div class="dock"><Chips /><Main /><nav><Tab icon={Hammer} name="Построить" k="build" /><Tab icon={Layers} name="Слои" k="layers" /><Tab icon={BarChart3} name="Итоги" k="stats" /><Tab icon={Menu} name="Меню" k="menu" /></nav>{slow?.sandbox === false && <ScenarioBar />}</div>
+  const bad = use(live, v => v.s?.apps.reduce((a, x) => a + (x ? 1 : 0), 0) ?? 0), slow = use(live, v => v.slow), placing = use(ui, u => u.placing), picking = use(ui, u => u.picking); if (placing || picking) return null
+  return <div class="dock"><Chips /><Main /><nav><Tab icon={Globe} name="Сайты" k="sites" n={bad} /><Tab icon={Hammer} name="Построить" k="build" /><Tab icon={Layers} name="Слои" k="layers" /><Tab icon={BarChart3} name="Итоги" k="stats" /><Tab icon={Menu} name="Меню" k="menu" /></nav>{slow?.sandbox === false && <ScenarioBar />}</div>
 }
-function Tab({ icon: I, name, k }: { icon: IconT; name: string; k: 'build' | 'layers' | 'stats' | 'menu' }) { return <button type="button" onClick={() => { feel('tap'); sfx('tap'); nav.open({ k }) }}><I size={24} strokeWidth={1.9} /><span>{name}</span></button> }
+function Tab({ icon: I, name, k, n = 0 }: { icon: IconT; name: string; k: 'sites' | 'build' | 'layers' | 'stats' | 'menu'; n?: number }) { return <button type="button" onClick={() => { feel('tap'); sfx('tap'); nav.open({ k }) }}><I size={24} strokeWidth={1.9} /><span>{name}</span>{n > 0 && <em aria-label={`С проблемами: ${n}`}>{n}</em>}</button> }
 import { SCENARIOS } from '../sim/scenarios'
 import { leaveScenario } from '../app/client'
 function ScenarioBar() {

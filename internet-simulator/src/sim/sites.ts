@@ -12,6 +12,8 @@ export interface Hit { where: string /* the country, if it is only one */; i: nu
 export interface Cause { id: string; kind: Trouble['kind']; inc?: string; ids?: string[]; text: string; score: number }
 export interface Link { role: 'user' | 'isp' | 'dns' | 'cdn' | 'cable' | 'dc'; title: string; name: string; id: string; st: 0 | 1 | 2 | 3; note: string; cause?: Cause }
 const round3 = (v: number) => Math.round(v * 1000) / 1000
+/** Groups that are not a company, so their names are ordinary words inside a sentence. */
+const COMMON = new Set(['ix', 'dns', 'net', 'land', 'sat', 'custom'])
 const NETLIKE = new Set(['net', 'land', 'ix', 'dns', 'sat'])
 
 /** Those who still have a way feel it too: detours are longer and fuller. */
@@ -110,7 +112,7 @@ export class Sites {
   // ------------------------------------------------------------------ explanations
   private place(id: string) { const n = this.sim.w.node(id); if (!n) return ''; return n.t === 'cloud' || n.t === 'dc' ? `в дата-центре ${n.name} (${n.city})` : n.t === 'land' ? `на станции ${n.name}` : n.t === 'net' ? `у оператора ${n.name}` : n.t === 'dns' ? `на сервере адресов ${n.name}` : `на узле ${n.name}` }
   say(t: Trouble): string {
-    const L = this.place(t.id), n = this.sim.w.node(t.id), nm = t.id.startsWith('p:') ? PROVIDERS[t.id.slice(2)] ?? t.id : t.id === 'cables' ? 'кабели' : t.id.startsWith('c:') ? this.sim.w.data.countries.find(c => 'c:' + c.cc === t.id)?.name ?? '' : this.sim.name(t.id)
+    const L = this.place(t.id), n = this.sim.w.node(t.id), nm = t.id.startsWith('p:') ? (COMMON.has(t.id.slice(2)) ? (s => s[0].toLowerCase() + s.slice(1))(PROVIDERS[t.id.slice(2)]) : PROVIDERS[t.id.slice(2)] ?? t.id) : t.id === 'cables' ? 'кабели' : t.id.startsWith('c:') ? this.sim.w.data.countries.find(c => 'c:' + c.cc === t.id)?.name ?? '' : this.sim.name(t.id)
     switch (t.kind) {
       case 'break': { const [a, f] = t.id.slice(2).split(':'), d = APPS[APP_IDX.get(a)!], x = f && FNS[d.kind].find(y => y.id === f)?.name; return t.k < 1 ? 'сайт чинят после поломки, которую вы устроили' : x ? `вы сломали функцию «${x}»` : 'вы сломали этот сайт' }
       case 'off': { const up = (t.ids ?? []).some(id => this.sim.s.offs[id]?.up); return this.sim.s.nodes[t.id]?.maint ? `${L} идёт обслуживание` : up ? `${nm}: ещё не всё включилось после отключения` : t.ids && t.ids.length > 1 ? `вы выключили ${nm}` : n?.t === 'dns' ? `вы выключили сервер адресов ${nm}` : t.k < 1 && n ? `вы выключили часть серверов ${L}` : `вы выключили ${nm}` }
@@ -137,25 +139,32 @@ export class Sites {
     if (c >= 0) { const st = a.st[c], where = inCountry(C[c].cc, C[c].name); if (st === 9) return `${d.name} не работает ${where} и без сбоев: сервис здесь не представлен или закрыт.`; if (!st) return `${d.name} работает ${where} как обычно.`; return `${d.name} ${VERB[st]} ${where}, потому что ${cause?.text ?? 'мир ещё восстанавливается после сбоя'}.` }
     if (!a.bad) return `${d.name} открывается быстро во всех странах.`
     const all = a.st.reduce((n, s) => n + (s < 9 ? 1 : 0), 0), w = Math.max(...a.st.filter(s => s < 9)) as Status, st = a.world || w, n = a.world ? a.bad : [...a.st].filter(s => s === w).length, wide = n > all * 0.8, one = n === 1 ? [...a.st].findIndex(s => s === w) : -1
-    return `${d.name} ${VERB[st]} ${wide ? 'почти во всём мире' : one >= 0 ? inCountry(C[one].cc, C[one].name) : `в ${n} ${plural(n, 'стране', 'странах', 'странах')}`}, потому что ${cause?.text ?? 'мир ещё восстанавливается после сбоя'}.`
+    const why = cause?.text ?? 'мир ещё восстанавливается после сбоя', where = wide ? 'почти во всём мире' : one >= 0 ? inCountry(C[one].cc, C[one].name) : `в ${n} ${plural(n, 'стране', 'странах', 'странах')}`
+    return a.world ? `${d.name} ${VERB[st]} ${where}, потому что ${why}.` : `Почти везде ${d.name} открывается быстро, но ${where} ${VERB[st]}, потому что ${why}.`
   }
   functions(i: number, c: number, before = false): FnValue[] { return this.model.functions(i, before ? this.model.healthy : this.health(), c) }
 
   /** Everything between a person in a country and the site. */
   chain(i: number, c: number): Link[] {
     const sim = this.sim, w = sim.w, m = this.model, h = this.health(), a = APPS[i], C = w.data.countries[c], all = this.live(), own = this.causes(i, c), find = (f: (id: string, x: Cause) => boolean) => own.find(x => (x.ids ?? [x.id]).some(id => f(id, x))), out: Link[] = []
-    const typ = (id: string) => w.node(id)?.t ?? (w.cable(id) ? 'cable' : id.startsWith('c:') ? 'c' : ''), sev = (v: number): 0 | 1 | 2 | 3 => (v > 0.6 ? 3 : v > 0.1 ? 2 : v > 0.02 ? 1 : 0)
-    const st = this.now()[i].st[c]; out.push({ role: 'user', title: 'Человек', name: C.name, id: 'c:' + C.cc, st: st > 3 ? 0 : (st as Status), note: 'Отсюда открывают сайт' })
+    const typ = (id: string) => w.node(id)?.t ?? (w.cable(id) ? 'cable' : id.startsWith('c:') ? 'c' : ''), sev = (v: number): Status => (v > 0.6 ? 3 : v > 0.1 ? 2 : v > 0.02 ? 1 : 0), st = this.now()[i].st[c]
+    // the main reason looks as bad as the site itself
+    const lit = (x: Cause | undefined, v: number) => Math.max(1, sev(v), x && x === own[0] && st < 4 ? st : 0) as Status
+    out.push({ role: 'user', title: 'Человек', name: C.name, id: 'c:' + C.cc, st: st > 3 ? 0 : (st as Status), note: 'Отсюда открывают сайт' })
     const isp = find(id => ['net', 'land', 'ix', 'sat', 'c'].includes(typ(id)) && !(typ(id) === 'ix' && m.poolsOf(a).core.set.has(w.nodeIdx.get(id)!))), jam = find((_, x) => x.kind === 'jam')
-    out.push({ role: 'isp', title: 'Провайдер', name: isp ? this.title(isp) : jam ? 'Каналы забиты' : 'Местная сеть', id: isp ? isp.id : 'c:' + C.cc, st: isp ? (Math.max(1, sev(h.loc[c])) as Status) : jam ? 1 : 0, note: isp?.text ?? jam?.text ?? 'Передаёт данные без задержек', cause: isp ?? jam })
+    out.push({ role: 'isp', title: 'Провайдер', name: isp ? this.title(isp) : jam ? 'Каналы забиты' : 'Местная сеть', id: isp ? isp.id : 'c:' + C.cc, st: isp ? lit(isp, h.loc[c]) : jam ? 1 : 0, note: isp?.text ?? jam?.text ?? 'Передаёт данные без задержек', cause: isp ?? jam })
     const dns = find(id => typ(id) === 'dns'), root = w.nodes.reduce((b, n, k) => (n.t === 'dns' && (b < 0 || m.w.nodes[b].t !== 'dns' || dist(n, C) < dist(w.nodes[b], C)) ? k : b), -1)
-    out.push({ role: 'dns', title: 'DNS', name: dns ? this.title(dns) : w.nodes[root].name, id: dns ? dns.id : w.nodes[root].id, st: dns ? (Math.max(1, sev(Math.max(h.dns, h.loc[c]))) as Status) : 0, note: dns?.text ?? 'Адреса находятся сразу', cause: dns })
-    if (a.edge) { const q = m.mainNode(a.edge, h, c), x = q.worst >= 0 && q.loss > 0.03 ? w.nodes[q.worst] : null, k = x && (own.find(y => (y.ids ?? [y.id]).includes(x.id)) ?? this.asCause(all.find(y => (y.ids ?? [y.id]).includes(x.id)))), y = w.nodes[q.best >= 0 ? q.best : m.poolsOf(a).edge!.nodes[0]]; out.push({ role: 'cdn', title: a.edge.startsWith('ix') ? 'Ближний кэш' : 'Сеть доставки', name: (x ?? y).name, id: (x ?? y).id, st: x ? (Math.max(1, sev(q.loss)) as Status) : 0, note: k?.text ?? (a.edge.startsWith('ix') ? 'Копии популярного хранятся рядом с людьми' : 'Раздаёт страницы и картинки'), cause: k ?? undefined }) }
-    const main = m.mainNode(a.core, h, c), pin = a.pin ? m.mainNode(a.pin[0], h, c) : null, bad = main.worst >= 0 && main.loss > 0.03 ? main : pin && pin.worst >= 0 && pin.loss > 0.1 ? pin : null, target = main.best >= 0 ? main.best : m.poolsOf(a).core.nodes[0]
+    out.push({ role: 'dns', title: 'DNS', name: dns ? this.title(dns) : w.nodes[root].name, id: dns ? dns.id : w.nodes[root].id, st: dns ? lit(dns, Math.max(h.dns, h.loc[c])) : 0, note: dns?.text ?? 'Адреса находятся сразу', cause: dns })
+    if (a.edge) { const q = m.mainNode(a.edge, h, c), x = q.worst >= 0 && q.loss > 0.03 ? w.nodes[q.worst] : null, k = x && (own.find(y => (y.ids ?? [y.id]).includes(x.id)) ?? this.asCause(all.find(y => (y.ids ?? [y.id]).includes(x.id)))), y = w.nodes[q.best >= 0 ? q.best : m.poolsOf(a).edge!.nodes[0]]; out.push({ role: 'cdn', title: a.edge.startsWith('ix') ? 'Ближний кэш' : 'Сеть доставки', name: (x ?? y).name, id: (x ?? y).id, st: x ? lit(k ?? undefined, q.loss) : 0, note: k?.text ?? (a.edge.startsWith('ix') ? 'Копии популярного хранятся рядом с людьми' : 'Раздаёт страницы и картинки'), cause: k ?? undefined }) }
+    const main = m.mainNode(a.core, h, c), pin = a.pin ? m.mainNode(a.pin[0], h, c) : null, store = a.store ? m.mainNode(a.store, h, c) : null, bad = main.worst >= 0 && main.loss > 0.03 ? main : pin && pin.worst >= 0 && pin.loss > 0.1 ? pin : store && store.worst >= 0 && store.loss > 0.1 ? store : null, target = main.best >= 0 ? main.best : m.poolsOf(a).core.nodes[0]
     const cut = find(id => typ(id) === 'cable'), way = m.route(c, target, e => sim.edgeCut(e))
-    out.push({ role: 'cable', title: 'Кабели', name: cut ? this.title(cut) : way.length ? w.cable(way[0])!.name : 'Наземные линии', id: cut ? cut.id : way[0] ?? 'c:' + C.cc, st: cut ? (Math.max(1, sev(h.sea[c])) as Status) : 0, note: cut?.text ?? (way.length > 1 ? `По дну моря, кабелей на пути: ${way.length}` : way.length ? 'Один морской кабель на пути' : 'До серверов можно дойти по суше'), cause: cut })
+    out.push({ role: 'cable', title: 'Кабели', name: cut ? this.title(cut) : way.length ? w.cable(way[0])!.name : 'Наземные линии', id: cut ? cut.id : way[0] ?? 'c:' + C.cc, st: cut ? lit(cut, h.sea[c]) : 0, note: cut?.text ?? (way.length > 1 ? `По дну моря, кабелей на пути: ${way.length}` : way.length ? 'Один морской кабель на пути' : 'До серверов можно дойти по суше'), cause: cut })
     const n = w.nodes[bad ? bad.worst : target], k = bad ? own.find(x => (x.ids ?? [x.id]).includes(n.id)) ?? this.asCause(all.find(x => (x.ids ?? [x.id]).includes(n.id))) : undefined, brk = own.find(x => x.kind === 'break')
-    out.push({ role: 'dc', title: n.t === 'ix' ? 'Свои серверы' : 'Дата-центр', name: brk && !k ? a.name : n.name, id: brk && !k ? 'a:' + a.id : n.id, st: k ? (Math.max(1, sev(bad!.loss)) as Status) : brk ? 3 : 0, note: k?.text ?? brk?.text ?? `${n.city}, отвечает на запросы отсюда чаще других`, cause: k ?? brk })
+    out.push({ role: 'dc', title: bad && bad === store ? 'Хранилище файлов' : n.t === 'ix' ? 'Свои серверы' : 'Дата-центр', name: brk && !k ? a.name : n.name, id: brk && !k ? 'a:' + a.id : n.id, st: k ? lit(k, bad!.loss) : brk ? 3 : 0, note: k?.text ?? brk?.text ?? `${n.city}, отвечает на запросы отсюда чаще других`, cause: k ?? brk })
+    // whatever the main reason is, one link has to show it
+    if (own.length && !out.some(l => l.cause)) { const l = out[out.length - 1]; Object.assign(l, { name: this.title(own[0]), id: own[0].id, note: own[0].text, cause: own[0], st: lit(own[0], 0) }) }
+    // a broken link that others stand in for is only a warning: the colour shows what people feel
+    for (const l of out) if (l.role !== 'user' && st < 4 && l.st > Math.max(1, st)) { l.st = Math.max(1, st) as Status; if (!st) l.note += '. Пока выручает резерв' }
     return out
   }
   private title(x: Cause) { return x.id.startsWith('p:') ? PROVIDERS[x.id.slice(2)] ?? x.id : x.id === 'cables' ? 'Выключенные кабели' : x.id.startsWith('c:') ? this.sim.w.data.countries.find(c => 'c:' + c.cc === x.id)?.name ?? '' : this.sim.name(x.id) }

@@ -7,6 +7,8 @@ export interface Line { name: string; color?: string; p: Point[] }
 export interface Mark { a: number; b: number; m: boolean; n: string }
 interface P { lines: Line[]; from: number; to: number; f: (v: number) => string; h?: number; min?: number; max?: number; marks?: Mark[]; guide?: { v: number; name: string }; min0?: number; onWindow?: (from: number, to: number) => void; label: string; live?: boolean }
 const nice = (v: number) => { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)), k = v / p; return (k <= 1 ? 1 : k <= 1.5 ? 1.5 : k <= 2 ? 2 : k <= 3 ? 3 : k <= 5 ? 5 : k <= 7.5 ? 7.5 : 10) * p }
+/** Many objects of one company switched off together are one stripe, not fifty on top of each other. */
+function merged(l: Mark[]): Mark[] { const out: Mark[] = []; for (const kind of [false, true]) { let cur: Mark | null = null; for (const m of l.filter(x => x.m === kind).sort((a, b) => a.a - b.a)) { const end = m.b || Infinity; if (cur && m.a <= (cur.b || Infinity)) cur.b = end === Infinity || !cur.b ? 0 : Math.max(cur.b, end); else out.push((cur = { ...m })) } } return out }
 const FONT = '500 11px "Golos Text Variable",sans-serif'
 /** Line chart for fingers: drag moves along the time, two fingers zoom, a touch shows exact values. */
 export function Chart(props: P) {
@@ -16,7 +18,7 @@ export function Chart(props: P) {
   const draw = () => {
     const c = cv.current, q = P.current, s = st.current; if (!c) return; const W = c.clientWidth, H = c.clientHeight; if (!W) return; const d = Math.min(3, window.devicePixelRatio || 1); if (c.width !== Math.round(W * d) || c.height !== Math.round(H * d)) { c.width = Math.round(W * d); c.height = Math.round(H * d) }
     const x = c.getContext('2d')!; x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H); const T = 8, B = H - 20, L = 2, R = W - 2, X = (t: number) => L + ((t - s.from) / (s.to - s.from)) * (R - L), Y = (v: number) => B - ((v - s.lo) / (s.hi - s.lo)) * (B - T); x.font = FONT; x.textBaseline = 'middle'
-    for (const m of q.marks ?? []) { const a = Math.max(L, X(m.a)), b = Math.min(R, X(m.b || s.to)); if (b < L || a > R) continue; x.fillStyle = m.m ? 'rgba(161,140,255,.2)' : 'rgba(255,92,82,.17)'; x.fillRect(a, T, Math.max(2, b - a), B - T); x.fillStyle = m.m ? '#A18CFF' : '#FF5C52'; x.fillRect(a, B - 2, Math.max(2, b - a), 2) }
+    for (const m of merged(q.marks ?? [])) { const a = Math.max(L, X(m.a)), b = Math.min(R, X(m.b || s.to)); if (b < L || a > R) continue; x.fillStyle = m.m ? 'rgba(161,140,255,.2)' : 'rgba(255,92,82,.17)'; x.fillRect(a, T, Math.max(2, b - a), B - T); x.fillStyle = m.m ? '#A18CFF' : '#FF5C52'; x.fillRect(a, B - 2, Math.max(2, b - a), 2) }
     x.lineWidth = 1; for (let i = 0; i <= 2; i++) { const v = s.lo + ((s.hi - s.lo) * i) / 2, y = Y(v); x.strokeStyle = 'rgba(157,176,181,.14)'; x.beginPath(); x.moveTo(L, Math.round(y) + 0.5); x.lineTo(R, Math.round(y) + 0.5); x.stroke() }
     const span = s.to - s.from, step = [5e3, 15e3, 30e3, 6e4, 12e4, 3e5, 6e5, 9e5, 18e5, 36e5, 72e5, 108e5, 216e5, 432e5, 864e5, 1728e5, 4320e5, 6048e5, 12096e5, 2592e6, 7776e6, 15552e6].find(k => span / k <= Math.max(2, W / 90)) ?? 31536e6, off = new Date(s.to).getTimezoneOffset() * 60000
     x.fillStyle = '#8DA2A8'; x.textAlign = 'center'; for (let t = Math.ceil((s.from - off) / step) * step + off; t <= s.to; t += step) { const px = X(t); if (px < 20 || px > W - 20) continue; x.fillText(step >= 864e5 ? dayText(t) : step < 6e4 ? clockSec(t) : clock(t), px, H - 7) }

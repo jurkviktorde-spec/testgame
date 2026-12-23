@@ -171,14 +171,14 @@ export class AppModel {
   functions(i: number, h: Health, c: number): FnValue[] {
     const a = APPS[i], p = this.parts(i, h, c), p0 = this.parts(i, this.none, c), line = this.line[c]
     return fnsOf(a).map(f => {
-      const [err, sl, r] = this.fn(i, f, h, c, p), [, , r0] = this.fn(i, f, this.none, c, p0), slow = (1 + sl) * (1 + err * 0.6), far = r - r0, sec = (f.t * (0.75 + 9 / (12 + line)) + (r * 3) / 1000) * slow, was = f.t * (0.75 + 9 / (12 + line)) + (r0 * 3) / 1000, dead = err > 0.9
+      const [err, sl, r] = this.fn(i, f, h, c, p), [e0, s0, r0] = this.fn(i, f, this.none, c, p0), slow = (1 + sl) * (1 + err * 0.6), far = r - r0, sec = (f.t * (0.75 + 9 / (12 + line)) + (r * 3) / 1000) * slow, was = f.t * (0.75 + 9 / (12 + line)) + (r0 * 3) / 1000, dead = err > 0.9
       let v = sec, st: Status = judge(err, sec, was), txt = ''
       const tput = line / (slow * slow) / (1 + Math.max(0, far) / 250)
-      if (f.u === 'quality') { v = dead ? 0 : tput > 22 ? 2160 : tput > 14 ? 1440 : tput > 6.5 ? 1080 : tput > 3.6 ? 720 : tput > 1.9 ? 480 : tput > 1.1 ? 360 : tput > 0.5 ? 240 : 144; txt = dead ? 'нет видео' : v === 2160 ? '4K' : v === 1440 ? '1440p' : v + 'p' }
-      else if (f.u === 'buffer') { v = dead ? 1 : clamp(0.003 + 0.05 * (slow - 1) ** 1.5 + err * 0.5 + Math.max(0, 1.4 - tput) * 0.12, 0, 0.95); txt = dead ? 'не играет' : (v * 100).toFixed(v < 0.1 ? 1 : 0).replace('.', ',') + '% времени' }
+      if (f.u === 'quality') { const usual = lines(line / ((1 + s0) * (1 + e0 * 0.6)) ** 2); v = dead ? 0 : lines(tput); st = dead ? 3 : v * 4 <= usual || err > 0.1 ? 2 : v < usual ? 1 : 0; txt = dead ? 'нет видео' : v === 2160 ? '4K' : v === 1440 ? '1440p' : v + 'p' }
+      else if (f.u === 'buffer') { v = dead ? 1 : clamp(0.003 + 0.05 * (slow - 1) ** 1.5 + err * 0.5 + Math.max(0, 1.4 - tput) * 0.12, 0, 0.95); st = dead ? 3 : v > 0.25 || err > 0.1 ? 2 : v > 0.04 + Math.max(0, 1.4 - line) * 0.12 ? 1 : 0; txt = dead ? 'не играет' : (v * 100).toFixed(v < 0.1 ? 1 : 0).replace('.', ',') + '% времени' }
       else if (f.u === 'ping') { v = (r + 9) * (1 + sl * 0.8) * (1 + err * 0.5); st = judge(err, v, r0 + 9); txt = dead ? 'нет связи' : Math.round(v) + ' мс' }
       else if (f.u === 'speed') { v = line * 0.6 / slow / (1 + Math.max(0, far) / 300) * (1 - err * 0.6); txt = dead ? 'не идёт' : (v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)) + ' Мбит/с' }
-      else if (f.u === 'call') { v = clamp(1 - err * 1.6 - (slow - 1) * 0.28 - Math.max(0, r - 180) / 900, 0, 1); txt = dead || v < 0.12 ? 'не соединяет' : v > 0.8 ? 'чистая связь' : v > 0.5 ? 'есть помехи' : 'связь рвётся' }
+      else if (f.u === 'call') { v = clamp(1 - err * 1.6 - (slow - 1) * 0.28 - Math.max(0, r - 180) / 900, 0, 1); st = dead || v < 0.12 ? 3 : v < 0.5 ? 2 : v < 0.95 - Math.max(0, r0 - 180) / 900 - 0.15 ? 1 : 0; txt = dead || v < 0.12 ? 'не соединяет' : v > 0.8 ? 'чистая связь' : v > 0.5 ? 'есть помехи' : 'связь рвётся' }
       else if (f.u === 'delay') { v = sec / Math.max(0.08, 1 - err) ** 1.5; txt = dead ? 'не доходит' : secs(v) }
       else txt = dead ? 'не работает' : secs(v)
       return { id: f.id, name: f.name, u: f.u, err: Math.max(0.0004, err), v, st, txt }
@@ -214,6 +214,7 @@ export class AppModel {
   }
 }
 export function judge(err: number, ms: number, usual: number): Status { return err > 0.6 ? 3 : err > 0.1 ? 2 : ms > usual * 1.45 && ms - usual > (usual < 120 ? 25 : 200) * (usual < 20 ? 0.001 : 1) ? 1 : 0 }
+const lines = (mbit: number) => (mbit > 22 ? 2160 : mbit > 14 ? 1440 : mbit > 6.5 ? 1080 : mbit > 3.6 ? 720 : mbit > 1.9 ? 480 : mbit > 1.1 ? 360 : mbit > 0.5 ? 240 : 144)
 const NB = '\u00a0'
 export function secs(v: number): string { return v < 0.95 ? Math.max(1, Math.round(v * 100) * 10) + NB + 'мс' : v < 10 ? v.toFixed(1).replace('.', ',') + NB + 'с' : v < 90 ? Math.round(v) + NB + 'с' : v < 5400 ? Math.round(v / 60) + NB + 'мин' : 'больше' + NB + 'часа' }
 export { APPS, PROVIDER_MIN }

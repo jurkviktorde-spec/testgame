@@ -12,6 +12,9 @@ import { Alert, Dock, SideTools, Toasts, Top } from './hud'
 import { Away, Incidents, IncScreen, Result } from './incident'
 import { nameOf } from './kit'
 import { Cluster, JobScreen, ObjectScreen, Parts } from './object'
+import { ProbeScreen } from './probe'
+import { BreakSite, CountryPick, Site, Sites } from './sites'
+import { watchSites } from './watch'
 import { About, AskNotify, Awards, Notify, Saves, ScenarioEnd, Scenarios, Settings, Tour, WorldSettings } from './system'
 import { Ratings, Uptime } from './uptime'
 import { Build, Bulk, Busiest, Chaos, flyTo, Jobs, LayersScreen, Legend, MenuScreen, News, OffList, Picking, placeAt, Placing, Pro, Rules, SearchScreen, Services, setView, Stats, view } from './world'
@@ -19,6 +22,7 @@ import { Build, Bulk, Busiest, Chaos, flyTo, Jobs, LayersScreen, Legend, MenuScr
 function show(x: Screen): ComponentChildren {
   switch (x.k) {
     case 'object': return <ObjectScreen id={x.id} />; case 'inc': return <IncScreen id={x.id} />; case 'result': return <Result item={x.item} />; case 'cluster': return <Cluster ids={x.ids} name={x.name} />; case 'uptime': return <Uptime id={x.id} />; case 'job': return <JobScreen id={x.id} />; case 'parts': return <Parts id={x.id} />
+    case 'sites': return <Sites pick={x.pick} />; case 'site': return <Site id={x.id} />; case 'probe': return <ProbeScreen id={x.id} />; case 'breakit': return <BreakSite id={x.id} />; case 'country': return <CountryPick slot={x.slot} id={x.id} />
     case 'menu': return <MenuScreen />; case 'layers': return <LayersScreen />; case 'build': return <Build />; case 'stats': return <Stats />; case 'search': return <SearchScreen pick={x.pick} />; case 'busiest': return <Busiest />; case 'offlist': return <OffList />; case 'chaos': return <Chaos />; case 'scenarios': return <Scenarios />; case 'awards': return <Awards />; case 'news': return <News />; case 'saves': return <Saves />
     case 'world': return <WorldSettings />; case 'settings': return <Settings />; case 'about': return <About />; case 'pro': return <Pro />; case 'incidents': return <Incidents />; case 'ratings': return <Ratings />; case 'services': return <Services />; case 'notify': return <Notify />; case 'rules': return <Rules />; case 'bulk': return <Bulk />; case 'jobs': return <Jobs />; case 'multi': return null
   }
@@ -46,7 +50,7 @@ export function App() {
   const cv = useRef<HTMLCanvasElement>(null), lab = useRef<HTMLDivElement>(null), ready = use(ui, u => u.ready), error = use(ui, u => u.error), stack = use(ui, u => u.stack), wide = use(ui, u => (u.placing ? 1 : 0) + (u.picking ? 2 : 0)), chips = use(live, v => (v.slow?.incidents.length ?? 0) > 0), skip = use(live, v => !!v.s?.skip)
   useEffect(() => {
     const g = new Globe(cv.current!, lab.current!, live.v.w); G.v = g; (window as unknown as { __g: unknown }).__g = { globe: g, live, ui, nav, sim, prefs, bridge }; g.onTap = tap; let w = live.v.w
-    const offSnap = onSnap((s, slow) => { if (live.v.w !== w) { w = live.v.w; g.setWorld(w) } g.update(s, slow) }), offEv = onEvent(event), unlock = () => { audio.unlock(); }
+    const offSnap = onSnap((s, slow) => { if (live.v.w !== w) { w = live.v.w; g.setWorld(w) } g.update(s, slow); watchSites(s, slow) }), offEv = onEvent(event), unlock = () => { audio.unlock(); }
     window.addEventListener('pointerdown', unlock, { once: true, capture: true }); window.addEventListener('resize', pad); document.addEventListener('visibilitychange', () => g.pause(document.visibilityState === 'hidden'))
     void Promise.all([boot(), g.ready]).then(async () => { g.setQuality(prefs.v.quality); g.spin = prefs.v.spin; g.setShow({ clouds: prefs.v.clouds }); pad(); const id = await bridge.takeOpen(); if (id) openFromNote(id) }).catch(e => ui.set({ error: String(e?.message ?? e) }))
     bridge.onOpen(openFromNote); bridge.onBack(goBack); const t = setInterval(() => { if (view.v.layer === 'uptime') void sim.uptimeLayer().then(u => g.setUptime(u)) }, 8000)
