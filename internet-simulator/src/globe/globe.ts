@@ -7,6 +7,7 @@ import type { World } from '../sim/world'
 import type { Slow, Snap } from '../worker/host'
 import { buildLevel, LEVELS, type Mark } from './clusters'
 import * as S from './shaders'
+import { hash01 } from '../sim/rng'
 
 export type LayerId = 'none' | 'users' | 'latency' | 'outages' | 'uptime' | 'load'
 export type Quality = 'auto' | 'low' | 'mid' | 'high'
@@ -16,6 +17,7 @@ const RAD = Math.PI / 180, FOV = 34, MIN_D = 1.055, MAX_D = 6.2
 export const at = (lat: number, lon: number, r = 1, v = new THREE.Vector3()) => { const c = Math.cos(lat * RAD); return v.set(r * c * Math.cos(lon * RAD), r * Math.sin(lat * RAD), -r * c * Math.sin(lon * RAD)) }
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
+export interface Battle { attacks: { id: string; lat: number; lon: number; mal: number; over: boolean; shield: boolean; cut: boolean; inf: { id: string; p: readonly number[] }[] }[]; shields: number[][] }
 const col = (c: number[]) => new THREE.Vector3(c[0], c[1], c[2])
 
 interface Zone { group: THREE.Group; ring: THREE.Mesh; zone: THREE.Mesh; crew: THREE.Mesh | null; trail: THREE.Line | null; path: { v: THREE.Vector3[]; d: number[] } | null; mat: THREE.ShaderMaterial; zm: THREE.ShaderMaterial; work: THREE.Mesh | null }
@@ -58,6 +60,7 @@ export class Globe {
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(st, 3)); sg.setAttribute('aS', new THREE.BufferAttribute(sz, 1)); this.stars = new THREE.Points(sg, new THREE.ShaderMaterial({ vertexShader: S.starV, fragmentShader: S.starF, transparent: true, depthWrite: false, uniforms: { uPx: { value: 1 } } })); this.stars.renderOrder = -1; this.scene.add(this.stars)
     this.nodeM = new THREE.ShaderMaterial({ vertexShader: S.nodeV, fragmentShader: S.nodeF, transparent: true, depthWrite: false, depthTest: false, uniforms: { uPx: { value: 1 }, uTime: time, uLayer: { value: 0 }, uDigits: { value: digits() } } })
     this.cabM = new THREE.ShaderMaterial({ vertexShader: S.cableV, fragmentShader: S.cableF, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uS: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uW: { value: 1.6 }, uCount: { value: 1 }, uTime: time, uLayer: { value: 0 }, uZoom: { value: 1 }, uDim: { value: 1 }, uSpeed: { value: 1 } } })
+    this.warM = new THREE.ShaderMaterial({ vertexShader: S.warV, fragmentShader: S.warF, transparent: true, depthWrite: false, depthTest: false, uniforms: { uTime: time, uPx: { value: 1 } } })
     this.makeSats(time); void this.loadBorders(); this.setWorld(this.w); this.setLayer(this.layer); this.applyQuality()
   }
   private async loadBorders() {
@@ -89,7 +92,7 @@ export class Globe {
   }
   setUptime(u: Globe['up']) { this.up = u; this.paint() }
   update(s: Snap, slow: Slow) { const first = !this.snap, changed = slow !== this.slow; this.snap = s; this.snapAt = performance.now(); this.slow = slow; if (changed || first) this.syncZones(); this.paint() }
-  now() { const s = this.snap; return s ? s.time + (s.skip ? 0 : s.speed * Math.min(1000, performance.now() - this.snapAt)) : Date.now() }
+  now() { const s = this.snap; return s ? s.time + Math.min(1000, performance.now() - this.snapAt) : Date.now() }
   /** Moves the latest values into the textures and buffers. */
   private paint() {
     const s = this.snap; if (!s || !this.em || !this.segData) return
@@ -117,6 +120,24 @@ export class Globe {
   select(id: string) { this.selected = id; if (this.em) this.em.uniforms.uSel.value = id.startsWith('c:') ? this.w.data.countries.findIndex(c => 'c:' + c.cc === id) + 1 : -1; this.paint() }
   setMulti(ids: string[]) { this.multi = new Set(ids); this.paint() }
   // ------------------------------------------------------------------ incidents, crews, building sites
+  /** Streams of hostile requests, infected objects and shields. The streams start in random places all over the world, never in one country. */
+  setBattle(b: Battle) {
+    const key = JSON.stringify([b.attacks.map(a => [a.id, Math.round(a.mal * 8), a.shield, a.cut, a.over, a.inf.map(x => x.id)]), b.shields.length, b.shields.at(-1)]); if (key === this.warKey || !this.warM) return; this.warKey = key
+    const arcs: number[] = [], arcT: number[] = [], arc = (la: number, lo: number, lb: number, mb: number) => { const a = at(la, lo), b = at(lb, mb), w = a.angleTo(b), s = Math.max(1e-4, Math.sin(w)); let prev: THREE.Vector3 | null = null; for (let j = 0; j <= 40; j++) { const t = j / 40, p = a.clone().multiplyScalar(Math.sin((1 - t) * w) / s).addScaledVector(b, Math.sin(t * w) / s).multiplyScalar(1.004 + w * 0.16 * Math.sin(Math.PI * t)); if (prev) { arcs.push(prev.x, prev.y, prev.z, p.x, p.y, p.z); arcT.push(t - 1 / 40, t) } prev = p } }
+    const from: number[] = [], to: number[] = [], info: number[] = [], v = new THREE.Vector3(), w = new THREE.Vector3(), add = (la: number, lo: number, lb: number, mb: number, kind: number, ph: number, k: number, s: number) => { at(la, lo, 1, v); at(lb, mb, kind ? 1.004 : 1, w); from.push(v.x, v.y, v.z); to.push(w.x, w.y, w.z); info.push(kind, ph, k, s) }
+    for (const s of b.shields) add(s[0], s[1], s[0], s[1], 2, 0, 0, 0)
+    for (const a of b.attacks) {
+      const rnd = (n: number) => hash01(`${a.id}:${n}`), many = a.over ? 0 : Math.round(clamp(a.mal, 0, 1) * 12) + 7
+      for (let q = 0; q < many; q++) { const la = Math.asin(rnd(q) * 1.8 - 0.9) / RAD, lo = rnd(q + 200) * 360 - 180, n = 9 + Math.round(a.mal * 15); arc(la, lo, a.lat, a.lon); for (let j = 0; j < n; j++) add(la, lo, a.lat, a.lon, 0, (j + rnd(q + 50)) / n + rnd(q * 31 + j) * 0.05, clamp(a.mal, 0, 1), rnd(q + 90)) }
+      for (const x of a.inf) { add(x.p[0], x.p[1], x.p[0], x.p[1], 1, 0, 1, 0); if (!a.over) arc(a.lat, a.lon, x.p[0], x.p[1]); if (!a.over) for (let j = 0; j < 7; j++) add(a.lat, a.lon, x.p[0], x.p[1], 0, j / 7, 1, 0.4) }
+      if (a.shield || a.cut) add(a.lat, a.lon, a.lat, a.lon, 2, 0, 1, 0)
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(from, 3)); g.setAttribute('aB', new THREE.Float32BufferAttribute(to, 3)); g.setAttribute('aI', new THREE.Float32BufferAttribute(info, 4))
+    if (this.war) { this.war.geometry.dispose(); this.war.geometry = g } else { this.war = new THREE.Points(g, this.warM); this.war.frustumCulled = false; this.war.renderOrder = 8; this.scene.add(this.war) } this.war.visible = info.length > 0
+    const l = new THREE.BufferGeometry(); l.setAttribute('position', new THREE.Float32BufferAttribute(arcs, 3)); l.setAttribute('aT', new THREE.Float32BufferAttribute(arcT, 1))
+    if (this.arcs) { this.arcs.geometry.dispose(); this.arcs.geometry = l } else { this.arcs = new THREE.LineSegments(l, new THREE.ShaderMaterial({ vertexShader: S.arcV, fragmentShader: S.arcF, transparent: true, depthWrite: false, depthTest: false, uniforms: { uTime: this.warM.uniforms.uTime } })); this.arcs.frustumCulled = false; this.arcs.renderOrder = 7; this.scene.add(this.arcs) } this.arcs.visible = arcs.length > 0
+  }
+  private war?: THREE.Points; private arcs?: THREE.LineSegments; private warM?: THREE.ShaderMaterial; private warKey = ''
   private breakAt(i: Incident): number { const c = this.w.cable(i.target); if (!c) return 0.5; const p = c.segs[Math.max(0, i.seg)].p, n = p.length / 2; let d = 0, best = 0, bd = 1e9, prev = at(p[0] / 100, p[1] / 100); const q = at(i.lat, i.lon); for (let k = 0; k < n; k++) { const v = at(p[k * 2] / 100, p[k * 2 + 1] / 100); d += v.distanceTo(prev); prev = v; const x = v.distanceTo(q); if (x < bd) { bd = x; best = d } } return d ? best / d : 0.5 }
   private flat(size: number, mat: THREE.Material, lat: number, lon: number, h = 1.003) { const m = new THREE.Mesh(PLANE, mat); at(lat, lon, h, m.position); m.lookAt(m.position.clone().multiplyScalar(2)); m.scale.setScalar(size); return m }
   private syncZones() {
@@ -166,8 +187,8 @@ export class Globe {
     const shift = (t / 86400000 * 0.035) % 1; this.cm.uniforms.uShift.value = shift; this.em.uniforms.uCloudShift.value = shift
     this.move(ms, dt); const alt = this.dist - 1, px = (2 * Math.tan((FOV / 2) * RAD) * alt) / this.H; this.cm.uniforms.uAlpha.value = clamp((alt - 0.12) / 0.6, 0, 1) * (this.layer === 'none' ? 0.62 : 0.28); if (this.borders) (this.borders.material as THREE.LineBasicMaterial).opacity = this.layer === 'none' ? clamp(0.5 - alt * 0.16, 0.1, 0.36) : 0.3
     let lv = 0; const need = (22 * px) / RAD; while (lv < LEVELS.length - 1 && LEVELS[lv] < need) lv++; if (this.level < 0 || Math.abs(lv - this.level) > 1 || (lv !== this.level && Math.abs(Math.log(need / LEVELS[Math.max(lv, this.level) - (lv > this.level ? 1 : 0)])) > 0.12)) this.setLevel(lv)
-    this.nodeM.uniforms.uPx.value = this.dpr; this.satM.uniforms.uPx.value = this.dpr; (this.stars.material as THREE.ShaderMaterial).uniforms.uPx.value = this.dpr
-    const cu = this.cabM.uniforms; cu.uRes.value.set(this.W * this.dpr, this.H * this.dpr); cu.uW.value = clamp(1.15 + 0.9 / (alt + 0.35), 1.3, 3) * this.dpr; cu.uZoom.value = clamp(alt * 0.62, 0.05, 1.5); cu.uSpeed.value = this.snap.speed || this.snap.skip ? 1 : 0; cu.uDim.value = this.layer === 'load' || this.layer === 'uptime' ? 1.15 : clamp(1.05 - alt * 0.11, 0.62, 1)
+    this.nodeM.uniforms.uPx.value = this.dpr; this.satM.uniforms.uPx.value = this.dpr; this.warM!.uniforms.uPx.value = this.dpr; (this.stars.material as THREE.ShaderMaterial).uniforms.uPx.value = this.dpr
+    const cu = this.cabM.uniforms; cu.uRes.value.set(this.W * this.dpr, this.H * this.dpr); cu.uW.value = clamp(1.15 + 0.9 / (alt + 0.35), 1.3, 3) * this.dpr; cu.uZoom.value = clamp(alt * 0.62, 0.05, 1.5); cu.uDim.value = this.layer === 'load' || this.layer === 'uptime' ? 1.15 : clamp(1.05 - alt * 0.11, 0.62, 1)
     for (const i of this.slow?.incidents ?? []) {
       const z = this.zones.get(zoneKey(i)); if (!z) continue; const loss = lossAt(i, t), f = forecast(i, t), size = clamp(26 + Math.sqrt(i.impact.people / 1e6) * 7, 28, 74) * px; z.ring.scale.setScalar(size); z.mat.uniforms.uK.value = i.start ? 0.35 + 0.65 * loss : 1; z.mat.uniforms.uCol.value.set(...(loss < 0.3 && i.start ? S.WARN : S.BAD)); z.zm.uniforms.uK.value = this.selected === i.id ? clamp(loss + 0.25, 0, 1) : 0; z.zone.visible = this.selected === i.id
       if (z.crew && z.path && f) { const c = this.crewPos(z, i, t); z.crew.position.copy(c.p); const up = c.p.clone().normalize(), fw = c.dir.lengthSq() > 1e-12 ? c.dir.clone().projectOnPlane(up).normalize() : new THREE.Vector3(0, 1, 0).projectOnPlane(up).normalize(), rt = fw.clone().cross(up); z.crew.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(rt, fw, up)); z.crew.scale.setScalar((i.route!.kind === 'ship' ? 19 : 14) * px); z.trail!.visible = c.a < 1; z.work!.visible = i.stages[f.stage] && !['sail', 'drive', 'weather', 'locate', 'load', 'pack', 'find'].includes(i.stages[f.stage].id); (z.trail!.material as THREE.LineBasicMaterial).opacity = this.selected === i.id ? 0.8 : 0.32 } else if (z.work) z.work.visible = !!i.start
@@ -251,6 +272,17 @@ export class Globe {
     this.nodeM.uniforms.uPx.value = 1.2; this.cabM.uniforms.uRes.value.set(w, h); this.cabM.uniforms.uW.value = 1.8; this.r.render(this.scene, this.cam); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d')!.drawImage(this.canvas, 0, 0, w, h)
     ;[this.lat, this.lon, this.dist] = keep; this.padNow = P; this.cam.zoom = z; this.resize(); return c
   }
+  /** A small picture for the news. It is drawn aside, so the globe on the screen does not blink. */
+  thumb(lat: number, lon: number, dist = 1.7): string {
+    const key = `${lat.toFixed(1)}|${lon.toFixed(1)}|${dist}`, have = this.thumbs.get(key); if (have) return have; if (!this.em || !this.snap) return ''
+    const w = 336, h = 168, rt = (this.thumbRt ??= new THREE.WebGLRenderTarget(w, h)), c = document.createElement('canvas'), px = new Uint8Array(w * h * 4); c.width = w; c.height = h
+    const cam = this.cam.clone(); cam.clearViewOffset(); cam.zoom = 1; cam.aspect = w / h; at(lat, lon, dist, cam.position); cam.up.set(0, 1, 0); cam.lookAt(0, 0, 0); cam.near = 0.05; cam.updateProjectionMatrix(); cam.updateMatrixWorld()
+    const n = this.nodeM.uniforms.uPx, cu = this.cabM.uniforms, keep = [n.value, cu.uRes.value.clone(), cu.uW.value] as const; n.value = 0.8; cu.uRes.value.set(w, h); cu.uW.value = 1.4
+    this.r.setRenderTarget(rt); this.r.render(this.scene, cam); this.r.readRenderTargetPixels(rt, 0, 0, w, h, px); this.r.setRenderTarget(null); n.value = keep[0]; cu.uRes.value.copy(keep[1]); cu.uW.value = keep[2]
+    const x = c.getContext('2d')!, d = x.createImageData(w, h); for (let y = 0; y < h; y++) d.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); for (let i = 3; i < d.data.length; i += 4) d.data[i] = 255; x.putImageData(d, 0, 0)
+    const url = c.toDataURL('image/jpeg', 0.78); if (this.thumbs.size > 80) this.thumbs.delete(this.thumbs.keys().next().value!); this.thumbs.set(key, url); return url
+  }
+  private thumbs = new Map<string, string>(); private thumbRt?: THREE.WebGLRenderTarget
   stop() { cancelAnimationFrame(this.raf); this.r.dispose() }
 }
 const PLANE = new THREE.PlaneGeometry(2, 2)

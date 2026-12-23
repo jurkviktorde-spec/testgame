@@ -45,10 +45,10 @@ export const nodeV = `precision highp float; attribute float aSize,aType,aCount;
 void main(){ vType=aType; vSt=aState; vCount=aCount; vFace=dot(normalize(position),normalize(cameraPosition-position)); gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); float bad=step(.5,aState.x)*step(aState.x,1.5); gl_PointSize=aSize*uPx*(1.+bad*.25); if(vFace<.02) gl_Position=vec4(2.,2.,2.,1.); }`
 // aState: x state, y load, z selected, w uptime
 export const nodeF = `precision highp float; uniform float uTime,uLayer; uniform sampler2D uDigits; varying float vType,vCount; varying vec4 vSt; varying float vFace; ${RAMP}
-float shape(vec2 p,float t){ if(t<.5) return length(p); if(t<1.5) return max(abs(p.x),abs(p.y))*1.12; if(t<2.5) return (abs(p.x)+abs(p.y))*.86; if(t<3.5) return length(p)*1.25; if(t<4.5) return max(abs(p.x)*1.1+p.y*.6,-p.y*1.05)*1.15; if(t<5.5) return max(abs(p.x)*.9+abs(p.y)*.52,abs(p.y)*1.04); return length(p)*1.4; }
+float shape(vec2 p,float t){ if(t<.5) return length(p); if(t<1.5) return max(abs(p.x),abs(p.y))*1.12; if(t<2.5) return (abs(p.x)+abs(p.y))*.86; if(t<3.5) return length(p)*1.25; if(t<4.5) return max(abs(p.x)*1.1+p.y*.6,-p.y*1.05)*1.15; if(t<5.5) return max(abs(p.x)*.9+abs(p.y)*.52,abs(p.y)*1.04); if(t<6.5) return length(p)*1.4; float a=atan(p.x,p.y), s=mod(a+.6283,1.2566)-.6283; return length(p)*(.62+.62*abs(s))*1.02; }
 float digit(vec2 q,float n){ if(q.x<0.||q.x>1.||q.y<0.||q.y>1.) return 0.; return texture2D(uDigits,vec2((q.x+n)/10.,1.-q.y)).a; }
 void main(){ vec2 p=gl_PointCoord*2.-1.; bool many=vCount>1.5; float d=many?length(p)*1.3:shape(p*1.75,vType), g=length(p); vec3 col=vec3(.34,.83,.76); float st=vSt.x;
-  if(uLayer>5.5) col=ramp(vSt.y); else if(uLayer>4.5) col=mix(vec3(1.,.33,.3),mix(vec3(.98,.76,.3),vec3(.34,.83,.76),smoothstep(.97,1.,vSt.w)),smoothstep(.85,.97,vSt.w)); else if(vType>5.5) col=vec3(.5,.68,.78); else col=mix(vec3(.26,.62,.62),vec3(.55,.98,.88),vSt.y);
+  if(uLayer>5.5) col=ramp(vSt.y); else if(uLayer>4.5) col=mix(vec3(1.,.33,.3),mix(vec3(.98,.76,.3),vec3(.34,.83,.76),smoothstep(.97,1.,vSt.w)),smoothstep(.85,.97,vSt.w)); else if(vType>6.5) col=vec3(.93,.97,.9); else if(vType>5.5) col=vec3(.5,.68,.78); else col=mix(vec3(.26,.62,.62),vec3(.55,.98,.88),vSt.y);
   if(st>.5&&st<1.5) col=vec3(1.,.36,.32); else if(st>1.5&&st<3.5) col=vec3(.66,.58,1.); else if(st>3.5) col=vec3(.55,.66,.8);
   float ring=smoothstep(.13,.05,abs(d-.86)), core=smoothstep(.62,.5,d); if(st>1.5&&st<2.5) core*=.12; if(st>2.5&&st<3.5) core*=.5+.5*sin(uTime*6.);
   if(many) core=smoothstep(.86,.8,d)*.9; float glow=pow(max(0.,1.-g),2.2)*(.28+.55*vSt.y); if(st>.5&&st<1.5) glow+=pow(max(0.,1.-g),1.6)*(.35+.35*sin(uTime*5.));
@@ -61,6 +61,21 @@ void main(){ float r=aOrb.x, inc=aOrb.y, raan=aOrb.z, ph=aOrb.w+uTime*aInfo.y; v
 export const satF = `precision highp float; varying vec3 vC; varying float vA; void main(){ float g=length(gl_PointCoord*2.-1.); if(vA<.05) discard; gl_FragColor=vec4(vC,(smoothstep(.55,.2,g)+pow(max(0.,1.-g),2.)*.4)*vA*.9); }`
 export const starV = `attribute float aS; uniform float uPx; varying float vS; void main(){ vS=aS; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); gl_PointSize=(1.+aS*1.6)*uPx; }`
 export const starF = `precision mediump float; varying float vS; void main(){ float g=length(gl_PointCoord*2.-1.); gl_FragColor=vec4(mix(vec3(.75,.85,1.),vec3(1.,.93,.8),fract(vS*7.)),smoothstep(1.,.1,g)*(.25+.6*vS)); }`
+/** Attacks: particles that fly from many places to the target (0), infected objects (1), shields (2). aB is the place itself for the last two. */
+export const warV = `precision highp float; attribute vec3 aB; attribute vec4 aI; uniform float uTime,uPx; varying float vKind,vA,vK;
+void main(){ vKind=aI.x; vK=aI.z; vec3 p=aB; float t=fract(aI.y+uTime*(.16+.1*aI.w)); vA=1.;
+  if(vKind<.5){ float w=acos(clamp(dot(normalize(position),normalize(aB)),-1.,1.)), s=max(.0001,sin(w)); p=(sin((1.-t)*w)*normalize(position)+sin(t*w)*normalize(aB))/s*(1.004+w*.16*sin(3.14159*t)); vA=smoothstep(0.,.12,t)*(.35+.65*t); }
+  vec3 d=cameraPosition-p; float k=clamp(-dot(p,d)/dot(d,d),0.,1.); vec3 q=p+k*d; if(k>0.&&dot(q,q)<.99) vA=0.; float f=dot(normalize(p),normalize(d)); if(vKind>.5) vA*=smoothstep(.0,.2,f);
+  gl_Position=vA<.01?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.); gl_PointSize=(vKind<.5?6.+5.*vK*(.4+.6*t):vKind<1.5?26.:30.)*uPx; }`
+/** Thin arcs under the sparks of an attack: they brighten towards the target. */
+export const arcV = `attribute float aT; varying float vT,vA; void main(){ vT=aT; vec3 p=position, d=cameraPosition-p; float k=clamp(-dot(p,d)/dot(d,d),0.,1.); vec3 q=p+k*d; vA=k>0.&&dot(q,q)<.985?0.:1.; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`
+export const arcF = `precision highp float; uniform float uTime; varying float vT,vA; void main(){ float a=vA*(.1+.5*vT*vT+.25*smoothstep(.8,1.,fract(vT*3.-uTime*.6))); gl_FragColor=vec4(1.,.35,.45,a); }`
+export const warF = `precision highp float; uniform float uTime; varying float vKind,vA,vK;
+void main(){ vec2 p=gl_PointCoord*2.-1.; p.y=-p.y; float g=length(p),a; vec3 c;
+  if(vKind<.5){ a=smoothstep(.5,.15,g)+pow(max(0.,1.-g),2.)*.6; c=mix(vec3(1.,.55,.35),vec3(1.,.3,.45),vK); }
+  else if(vKind<1.5){ float n=atan(p.y,p.x), spike=.52+.2*pow(abs(cos(n*4.)),6.); a=smoothstep(spike+.08,spike-.02,g)*(.75+.25*sin(uTime*5.))*(1.-.75*smoothstep(.2,.12,min(length(p-vec2(.16,.1)),length(p+vec2(.17,-.05))))); c=vec3(1.,.38,.72); }
+  else { float x=abs(p.x), y=p.y, d=max(y-.62-.12*(1.-x*2.), max(x-.56, y<0.?(x/.56)*(x/.56)*.56-y*1.-.72:-1.)); float e=smoothstep(.09,.0,abs(d+.04)); a=e*.95+step(d,0.)*(.14+.08*sin(uTime*2.)); c=vK>.5?vec3(.55,.98,.9):vec3(.34,.83,.76); a*=vK>.5?1.:.6; }
+  if(a*vA<.01) discard; gl_FragColor=vec4(c,clamp(a,0.,1.)*vA); }`
 /** Rings and sparks that lie on the ground at an incident. */
 export const markV = `varying vec2 vP; varying float vFace; void main(){ vP=uv*2.-1.; vec4 w=modelMatrix*vec4(position,1.); vFace=dot(normalize((modelMatrix*vec4(0.,0.,0.,1.)).xyz),normalize(cameraPosition-w.xyz)); gl_Position=projectionMatrix*viewMatrix*w; }`
 export const markF = `precision highp float; uniform float uTime,uKind,uK,uSeed; uniform vec3 uCol; varying vec2 vP; varying float vFace;

@@ -4,7 +4,7 @@ type Msg = { n: number; m: keyof typeof api; a: unknown[] }
 const post = (m: unknown, t: Transferable[] = []) => (self as unknown as Worker).postMessage(m, t)
 let last = monoNow(), wall = wallNow(), asked = 0, sent = 0, queue: Promise<void> = Promise.resolve()
 function push(force = false) { const s = snap(force); sent = monoNow(); post({ snap: s }, [s.nodeLoad.buffer, s.nodeState.buffer, s.segLoad.buffer, s.segDown.buffer, s.users.buffer, s.off.buffer, s.latencyBy.buffer, s.loadBy.buffer, s.apps.buffer]) }
-const quiet = new Set<string>(['card', 'series', 'uptimeSeries', 'uptime', 'marks', 'ranking', 'uptimeLayer', 'busiest', 'services', 'statistics', 'historyItem', 'curve', 'sites', 'site', 'siteFns', 'siteChain', 'siteSeries', 'probe', 'siteHits', 'siteFnList', 'achievements', 'cut', 'group', 'forecast', 'save', 'atk', 'hostile', 'battle', 'mine', 'nearby', 'answers', 'topics', 'feelings', 'feeling', 'moodSeries', 'label', 'guards', 'victim'])
+const quiet = new Set<string>(['card', 'series', 'uptimeSeries', 'uptime', 'marks', 'ranking', 'uptimeLayer', 'busiest', 'services', 'statistics', 'historyItem', 'entrySites', 'curve', 'sites', 'site', 'siteFns', 'siteChain', 'siteSeries', 'probe', 'siteHits', 'siteFnList', 'achievements', 'cut', 'group', 'forecast', 'save', 'atk', 'hostile', 'battle', 'mine', 'nearby', 'answers', 'topics', 'feelings', 'feeling', 'moodSeries', 'label', 'guards', 'victim'])
 self.onmessage = (e: MessageEvent<Msg>) => {
   const { n, m, a } = e.data
   queue = queue.then(async () => {

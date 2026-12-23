@@ -1,4 +1,4 @@
-import { Bell, BellOff, Check, ChevronRight, CircleCheck, CircleSlash, CircleX, Globe, LineChart, MapPin, Minus, MonitorSmartphone, Network, Plus, Router, Search, Server, Star, TriangleAlert, Turtle, User, Wrench, Zap, BookOpen, Cable } from 'lucide-preact'
+import { Bell, BellOff, Check, ChevronRight, CircleCheck, CircleSlash, CircleX, Globe, LineChart, MapPin, Minus, MonitorSmartphone, Network, Plus, Router, Search, Server, ShieldAlert, Smile, Star, TriangleAlert, Turtle, User, Wrench, Zap, BookOpen, Cable } from 'lucide-preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { feel, live, nav, sfx, sim, toast, worldData } from '../app/client'
 import { Store, use } from '../app/store'
@@ -116,6 +116,8 @@ export function Site({ id }: { id: string }) {
     <Section title="От чего зависит" end={here.name}>{chain && <Chain l={chain} />}</Section>
     <Section title="Жалобы пользователей" end={`${big(s.complaints)} в минуту`}><History id={id} what="complain" name="Жалоб в минуту" h={120} /><p class="note">Жалобы вымышленные, их число растёт, когда сайт сбоит.</p></Section>
     <Row icon={Zap} title="Сломать сайт или функцию" sub="Режим «Хаос», всё можно починить" onClick={() => nav.open({ k: 'breakit', id })} />
+    <Row icon={ShieldAlert} title="Учебная атака" sub="Ударит по серверу, который отвечает за этот сайт" onClick={() => nav.open({ k: 'train', id })} />
+    <Row icon={Smile} title="Настроение и доверие" sub="Что люди думают об этом сайте" onClick={() => nav.open({ k: 'mood', id })} />
     <p class="note">{NOT_REAL}{s.est ? ' Точных данных о серверах этого сервиса нет, их места это правдоподобная оценка.' : ''}</p>
   </div><footer class="foot"><Btn icon={MonitorSmartphone} tone="main" class="big" onClick={() => nav.open({ k: 'probe', id })}>Открыть как пользователь</Btn></footer></>
 }
