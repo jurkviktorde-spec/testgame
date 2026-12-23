@@ -60,8 +60,7 @@ object Notifier {
     fun alert(c: Context, p: Plan, a: Show.Alert) {
         val l = a.tracks.sortedByDescending { it.people }; val one = l[0]; val pic = MapImage.draw(c, l, 0xFFFF5C52.toInt())
         val title = if (l.size == 1) "🔴 ${one.title}" else "🔴 ${l.size} ${Fmt.plural(l.size.toLong(), "сбой", "сбоя", "сбоев")}: ${l.take(3).joinToString(", ") { it.short }}"; val counts = Fmt.counts(l)
-        val more = if (l.size == 1) counts + "\n" + one.text else counts
-        post(c, a.noteId, base(c, p, l).setContentTitle(title).setContentText(counts).setColor(0xFFFF5C52.toInt()).setLargeIcon(pic).setStyle(NotificationCompat.BigPictureStyle().bigPicture(pic).bigLargeIcon(null as android.graphics.Bitmap?).setBigContentTitle(title).setSummaryText(more))
+        post(c, a.noteId, base(c, p, l).setContentTitle(title).setContentText(counts).setColor(0xFFFF5C52.toInt()).setLargeIcon(pic).setStyle(NotificationCompat.BigPictureStyle().bigPicture(pic).bigLargeIcon(null as android.graphics.Bitmap?).setBigContentTitle(title).setSummaryText(counts) /* the system shows two lines at most */)
             .addAction(0, if (l.size == 1) "Починить" else "Починить всё", press(c, FIX, a.noteId, l)).addAction(0, "Подробнее", open(c, one.id)).addAction(0, "Обойти", press(c, BY, a.noteId, l)))
         Log.i(TAG, "alert ${a.noteId}: $title | $counts")
     }

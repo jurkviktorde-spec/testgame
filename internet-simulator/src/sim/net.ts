@@ -65,10 +65,10 @@ export class Network {
     const cap = new Float32Array(E).fill(1e9), acc = new Float32Array(E)
     for (const [k, need] of this.typical.entries()) { const r = this.solve({ need, edgeDown: new Uint8Array(E), edgeCap: new Float32Array(E).fill(1), edgeCost: new Float32Array(E).fill(1), hubPower: this.basePower() }, cap, 1); void k; r.flow.forEach((f, i) => { acc[i] = Math.max(acc[i], f) }) }
     this.landCap = new Float32Array(E)
-    this.w.edges.forEach((e, i) => { this.landCap![i] = e.kind === 'land' ? Math.max(4, acc[i] * 1.75) : e.kind === 'sat' ? Math.max(0.05, acc[i] * 1.5) : Math.max(e.cap, acc[i] * 2) /* weekends and holidays are up to a third busier */ })
+    this.w.edges.forEach((e, i) => { this.landCap![i] = e.kind === 'land' ? Math.max(4, acc[i] * 1.75) : e.kind === 'sat' ? Math.max(0.05, acc[i] * 1.5) : Math.max(e.cap, acc[i] * 1.8) /* weekends and holidays are up to a third busier */ })
     this.typical.forEach((need, k) => { this.usual[k] = this.solve({ need, edgeDown: new Uint8Array(E), edgeCap: new Float32Array(E).fill(1), edgeCost: new Float32Array(E).fill(1), hubPower: this.basePower() }, this.landCap!, 4).flow })
     // congestion moves some traffic onto small cables: give them room for that as well
-    for (const f of this.usual) for (let i = 0; i < E; i++) this.landCap[i] = Math.max(this.landCap[i], f[i] * 2, this.w.edges[i].kind === 'sea' ? 5 : 0)
+    for (const f of this.usual) for (let i = 0; i < E; i++) this.landCap[i] = Math.max(this.landCap[i], f[i] * 1.8, this.w.edges[i].kind === 'sea' ? 5 : 0)
   }
   private dijkstra(src: number, cost: Float64Array) {
     const { dist, prev, done } = this, { adj, edges } = this.w
