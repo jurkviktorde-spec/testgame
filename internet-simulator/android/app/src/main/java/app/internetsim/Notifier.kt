@@ -68,7 +68,7 @@ object Notifier {
     private fun site(c: Context, p: Plan, u: Show.Site) {
         if (!u.loud && !active(c, u.noteId)) return; val t = u.track; val f = u.sites; val color = if (u.ok) 0xFF57D3C3.toInt() else 0xFFFF5C52.toInt(); val names = f.joinToString(", ") { it.name }
         val title = if (u.ok) (if (f.size == 1) "✅ $names снова работает" else "✅ Снова работают: $names") else if (f.size == 1) "⭐ $names ${f[0].state}" else "⭐ Сбой у избранных: $names"
-        val text = (if (u.ok || f.size == 1) "" else f.joinToString(". ") { "${it.name} ${it.state}" } + ". ") + if (u.ok) "Причина была: ${t.title}" else "Причина: ${t.title}"
+        val text = (if (u.ok || f.size == 1) "" else Fmt.together(f.map { it.name to it.state }) + ". ") + if (u.ok) "Причина была: ${t.title}" else "Причина: ${t.title}"
         post(c, u.noteId, base(c, p, listOf(t)).setContentTitle(title).setContentText(text).setColor(color).setOnlyAlertOnce(!u.loud).setSilent(!u.loud).setStyle(NotificationCompat.BigTextStyle().bigText(text)).setLargeIcon(MapImage.draw(c, listOf(t), color)).addAction(0, "Подробнее", open(c, t.id)))
         Log.i(TAG, "site ${u.noteId}: $title | $text")
     }

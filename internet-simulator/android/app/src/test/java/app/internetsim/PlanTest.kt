@@ -69,4 +69,7 @@ class PlanTest {
     }
     @Test fun planCarriesSites() { assertTrue(plan.tracks.any { it.sites.isNotEmpty() }); assertTrue(plan.tracks.any { it.fav.isNotEmpty() }) }
     companion object { const val M = 60000L; const val H = 3600000L }
+    @Test fun `одинаковые сбои избранных сайтов собраны в одну фразу`() {
+        assertEquals("Outlook, Teams не работают в Германии. Slack медленно открывается", Fmt.together(listOf("Outlook" to "не работает в Германии", "Teams" to "не работает в Германии", "Slack" to "медленно открывается")))
+    }
 }

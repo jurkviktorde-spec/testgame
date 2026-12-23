@@ -3,7 +3,7 @@ import { big, duration } from './format'
 import { MIN, repairEnd } from './repair'
 import type { NotifySettings } from './settings'
 import type { Sim } from './sim'
-import { hitLine, VERB } from './sites'
+import { hitLine, placeOf, VERB } from './sites'
 import type { Incident, PlannedIncident } from './types'
 
 /**
@@ -29,7 +29,7 @@ export function inQuiet(ms: number, from: number, to: number): boolean { const d
 export function trackOf(sim: Sim, i: Incident, shift: number): Track {
   const cable = sim.w.cable(i.target), line: number[] = []
   if (cable && i.seg >= 0) { const q = cable.segs[i.seg].p, step = Math.max(1, Math.ceil(q.length / 2 / 50)) * 2; for (let k = 0; k < q.length; k += step) line.push(q[k], q[k + 1]); line.push(q[q.length - 2], q[q.length - 1]) }
-  const hits = sim.sites.ofIncidentHits(i), bells = sim.s.bells ?? [], fav = bells.length ? hits.filter(h => bells.includes(h.id) && h.world > 0).map(h => ({ a: h.id, n: h.name, s: VERB[h.world], ok: sim.sites.backByDetour(i, h.i) })) : []
+  const hits = sim.sites.ofIncidentHits(i), bells = sim.s.bells ?? [], fav = bells.length ? hits.filter(h => bells.includes(h.id) && h.world > 0).map(h => ({ a: h.id, n: h.name, s: VERB[h.world] + placeOf(h), ok: sim.sites.backByDetour(i, h.i) })) : []
   return { id: i.id, at: i.at + shift, title: i.title, short: sim.name(i.target), text: i.text, place: i.place, people: i.impact.people, devices: i.impact.devices, servers: i.impact.servers, duty: i.duty, dutyBy: i.dutyBy, byMs: i.byMs, bk: i.bk, stages: i.stages.map(s => ({ n: s.name, ms: s.ms })), start: i.start ? i.start + shift : 0, by: i.by ? i.by + shift : 0, mine: !!(i.byPlayer || i.byPlayerBy), lat: +i.lat.toFixed(3), lon: +i.lon.toFixed(3), line, sites: hitLine(hits), fav }
 }
 /** The course of a repair as the native side calculates it: when people come back and when everything works. */

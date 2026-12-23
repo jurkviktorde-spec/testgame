@@ -180,13 +180,16 @@ export const VERB = ['работает', 'медленно открываетс�
 const dist = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => (a.lat - b.lat) ** 2 + ((((a.lon - b.lon + 540) % 360) - 180) * Math.cos((b.lat * Math.PI) / 180)) ** 2
 
 export const whereOf = (x: { n: number; where: string }) => x.where || `в ${x.n} ${plural(x.n, 'стране', 'странах', 'странах')}`
+/** The place to name beside a state: empty when the trouble is spread over the world. */
+export const placeOf = (x: Hit) => (x.world && (x.world !== x.worst || x.n > 30) ? '' : ' ' + whereOf(x))
 /** "Не работают: Outlook, Teams": one line about the most noticeable sites, the same everywhere. */
 export function hitLine(l: Hit[], max = 3): string {
   if (!l.length) return ''
   // sites in the same condition form a group; the group that bothers most people is named
   const key = (x: Hit) => (x.world ? 10 + x.world : x.worst), sum = new Map<number, number>(); for (const x of l) sum.set(key(x), (sum.get(key(x)) ?? 0) + x.hurt * (key(x) % 10))
-  const k = [...sum].sort((p, q) => q[1] - p[1] || q[0] - p[0])[0][0], w = k > 10, s = k % 10, g = l.filter(x => key(x) === k), names = g.slice(0, max).map(x => x.name).join(', ') + (g.length > max ? ` и ещё ${g.length - max}` : ''), one = g.length === 1
-  if (g.length > APPS.length * 0.7) return `Почти все сайты ${s === 1 ? 'медленно открываются' : s === 2 ? 'работают с перебоями' : 'не работают'}${w ? '' : ' ' + whereOf(g[0])}`
+  const k = [...sum].sort((p, q) => q[1] - p[1] || q[0] - p[0])[0][0], s = k % 10, g = l.filter(x => key(x) === k), names = g.slice(0, max).map(x => x.name).join(', ') + (g.length > max ? ` и ещё ${g.length - max}` : ''), one = g.length === 1
+  const far = g.reduce((a, b) => (b.n > a.n ? b : a)), at = g.every(placeOf) ? placeOf(far) : ''
+  if (g.length > APPS.length * 0.7) return `Почти все сайты ${s === 1 ? 'медленно открываются' : s === 2 ? 'работают с перебоями' : 'не работают'}${at}`
   const what = s === 3 ? (one ? 'Не работает' : 'Не работают') : s === 2 ? 'Работают с перебоями' : one ? 'Медленно открывается' : 'Медленно открываются'
-  return `${s === 2 && one ? 'Работает с перебоями' : what}${w ? '' : ' ' + whereOf(g[0])}: ${names}`
+  return `${s === 2 && one ? 'Работает с перебоями' : what}${at}: ${names}`
 }

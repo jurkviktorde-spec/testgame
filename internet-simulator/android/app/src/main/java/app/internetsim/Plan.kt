@@ -125,6 +125,10 @@ class Plan(j: JSONObject, private val zone: ZoneId = ZoneId.systemDefault()) {
 
 /** Numbers and durations look exactly like in the game: see src/sim/format.ts. */
 object Fmt {
+    /** Sites in the same state share one sentence: "Outlook, Teams не работают в Германии. Slack медленно открывается". */
+    fun together(l: List<Pair<String, String>>) = l.groupBy({ it.second }, { it.first }).entries.joinToString(". ") { (state, names) ->
+        names.joinToString(", ") + " " + if (names.size == 1) state else state.replace("работает", "работают").replace("открывается", "открываются")
+    }
     private const val NB = "\u00a0"
     fun int(v: Double): String = v.roundToLong().toString().reversed().chunked(3).joinToString(NB).reversed()
     private fun f(v: Double, u: String) = (if (v >= 100) v.roundToLong().toString() else fixed(v, 1).replace(",0", "")) + NB + u
