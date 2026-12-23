@@ -37,7 +37,7 @@ object Notifier {
         val p = Store.plan(c)
         if (p != null) {
             val s = Store.shown(c); val pr = Store.presses(c); val now = System.currentTimeMillis(); val l = Decide.due(p, pr, s, now, MainActivity.visible); Store.write(c, "shown", s.json().toString())
-            for (x in l) when (x) { is Show.Alert -> alert(c, p, x); is Show.Update -> update(c, p, x, pr, now) }
+            for (x in l) when (x) { is Show.Alert -> alert(c, p, x); is Show.Update -> update(c, p, x, pr, now); is Show.Site -> site(c, p, x) }
         }
         schedule(c)
     }
@@ -58,11 +58,19 @@ object Notifier {
     private fun active(c: Context, id: Int) = c.getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == id }
 
     fun alert(c: Context, p: Plan, a: Show.Alert) {
-        val l = a.tracks.sortedByDescending { it.people }; val one = l[0]; val pic = MapImage.draw(c, l, 0xFFFF5C52.toInt())
+        val l = a.tracks.sortedByDescending { it.people }; val one = l[0]; val sites = l.firstOrNull { it.sites.isNotEmpty() }?.sites ?: ""; val pic = MapImage.draw(c, l, 0xFFFF5C52.toInt(), sites)
         val title = if (l.size == 1) "🔴 ${one.title}" else "🔴 ${l.size} ${Fmt.plural(l.size.toLong(), "сбой", "сбоя", "сбоев")}: ${l.take(3).joinToString(", ") { it.short }}"; val counts = Fmt.counts(l)
-        post(c, a.noteId, base(c, p, l).setContentTitle(title).setContentText(counts).setColor(0xFFFF5C52.toInt()).setLargeIcon(pic).setStyle(NotificationCompat.BigPictureStyle().bigPicture(pic).bigLargeIcon(null as android.graphics.Bitmap?).setBigContentTitle(title).setSummaryText(counts) /* the system shows two lines at most */)
+        post(c, a.noteId, base(c, p, l).setContentTitle(title).setContentText(sites.ifEmpty { counts }).setColor(0xFFFF5C52.toInt()).setLargeIcon(pic).setStyle(NotificationCompat.BigPictureStyle().bigPicture(pic).bigLargeIcon(null as android.graphics.Bitmap?).setBigContentTitle(title).setSummaryText(counts) /* the system shows two lines at most */)
             .addAction(0, if (l.size == 1) "Починить" else "Починить всё", press(c, FIX, a.noteId, l)).addAction(0, "Подробнее", open(c, one.id)).addAction(0, "Обойти", press(c, BY, a.noteId, l)))
-        Log.i(TAG, "alert ${a.noteId}: $title | $counts")
+        Log.i(TAG, "alert ${a.noteId}: $title | $sites | $counts")
+    }
+    /** A favourite site with its own notifications: it stopped working or works again. */
+    private fun site(c: Context, p: Plan, u: Show.Site) {
+        if (!u.loud && !active(c, u.noteId)) return; val t = u.track; val f = u.sites; val color = if (u.ok) 0xFF57D3C3.toInt() else 0xFFFF5C52.toInt(); val names = f.joinToString(", ") { it.name }
+        val title = if (u.ok) (if (f.size == 1) "✅ $names снова работает" else "✅ Снова работают: $names") else if (f.size == 1) "⭐ $names ${f[0].state}" else "⭐ Сбой у избранных: $names"
+        val text = (if (u.ok || f.size == 1) "" else f.joinToString(". ") { "${it.name} ${it.state}" } + ". ") + if (u.ok) "Причина была: ${t.title}" else "Причина: ${t.title}"
+        post(c, u.noteId, base(c, p, listOf(t)).setContentTitle(title).setContentText(text).setColor(color).setOnlyAlertOnce(!u.loud).setSilent(!u.loud).setStyle(NotificationCompat.BigTextStyle().bigText(text)).setLargeIcon(MapImage.draw(c, listOf(t), color)).addAction(0, "Подробнее", open(c, t.id)))
+        Log.i(TAG, "site ${u.noteId}: $title | $text")
     }
     private fun left(ms: Long) = Fmt.duration(Fmt.roughly(ms))
     private fun update(c: Context, p: Plan, u: Show.Update, pr: List<Press>, now: Long) {
@@ -91,7 +99,7 @@ object Notifier {
         val s = Store.shown(c); for (e in p.events(Store.presses(c))) if (e.at <= now && e.tracks.any { it.id in ids } && e.kind != Kind.NEW) s.done += e.key; Store.write(c, "shown", s.json().toString()); schedule(c)
     }
     fun test(c: Context) {
-        val p = Store.plan(c) ?: return; val t = p.tracks.lastOrNull() ?: return; val pic = MapImage.draw(c, listOf(t), 0xFFFF5C52.toInt()); val title = "🔴 Проба: ${t.title}"
+        val p = Store.plan(c) ?: return; val t = p.tracks.lastOrNull() ?: return; val pic = MapImage.draw(c, listOf(t), 0xFFFF5C52.toInt(), t.sites); val title = "🔴 Проба: ${t.title}"
         post(c, 7, base(c, p, listOf(t)).setContentTitle(title).setContentText(Fmt.counts(listOf(t))).setColor(0xFFFF5C52.toInt()).setContentIntent(open(c, "")).setLargeIcon(pic).setStyle(NotificationCompat.BigPictureStyle().bigPicture(pic).bigLargeIcon(null as android.graphics.Bitmap?).setSummaryText("Так выглядит сообщение о сбое. Всё работает!")))
     }
 }

@@ -1,7 +1,9 @@
+import { APP_IDX } from '../data/apps'
 import { big, duration } from './format'
 import { MIN, repairEnd } from './repair'
 import type { NotifySettings } from './settings'
 import type { Sim } from './sim'
+import { hitLine, VERB } from './sites'
 import type { Incident, PlannedIncident } from './types'
 
 /**
@@ -12,9 +14,12 @@ export interface Track {
   id: string; at: number; title: string; short: string; text: string; place: string; people: number; devices: number; servers: number
   duty: number; dutyBy: number; byMs: number; bk: number; stages: { n: string; ms: number }[]; start: number; by: number; mine: boolean
   lat: number; lon: number; line: number[]
+  sites: string /* the most noticeable sites in one line */; fav: FavHit[]
 }
+/** A favourite site with its own notifications that this incident hits. `ok`: it recovers with the detour, not with the repair. */
+export interface FavHit { a: string; n: string; s: string; ok: boolean }
 export interface Note { id: number; at: number; tracks: number[] }
-export interface NotePlan { v: 1; planId: string; savedAt: number; set: NotifySettings; tracks: Track[]; notes: Note[] }
+export interface NotePlan { v: 1; planId: string; savedAt: number; set: NotifySettings; tracks: Track[]; notes: Note[]; hold: string[] /* sites that stay broken by the player's own hand */ }
 
 export const GROUP_MS = 20 * MIN
 const NOTES_MAX = 100
@@ -24,7 +29,8 @@ export function inQuiet(ms: number, from: number, to: number): boolean { const d
 export function trackOf(sim: Sim, i: Incident, shift: number): Track {
   const cable = sim.w.cable(i.target), line: number[] = []
   if (cable && i.seg >= 0) { const q = cable.segs[i.seg].p, step = Math.max(1, Math.ceil(q.length / 2 / 50)) * 2; for (let k = 0; k < q.length; k += step) line.push(q[k], q[k + 1]); line.push(q[q.length - 2], q[q.length - 1]) }
-  return { id: i.id, at: i.at + shift, title: i.title, short: sim.name(i.target), text: i.text, place: i.place, people: i.impact.people, devices: i.impact.devices, servers: i.impact.servers, duty: i.duty, dutyBy: i.dutyBy, byMs: i.byMs, bk: i.bk, stages: i.stages.map(s => ({ n: s.name, ms: s.ms })), start: i.start ? i.start + shift : 0, by: i.by ? i.by + shift : 0, mine: !!(i.byPlayer || i.byPlayerBy), lat: +i.lat.toFixed(3), lon: +i.lon.toFixed(3), line }
+  const hits = sim.sites.ofIncidentHits(i), bells = sim.s.bells ?? [], fav = bells.length ? hits.filter(h => bells.includes(h.id) && h.world > 0).map(h => ({ a: h.id, n: h.name, s: VERB[h.world], ok: sim.sites.backByDetour(i, h.i) })) : []
+  return { id: i.id, at: i.at + shift, title: i.title, short: sim.name(i.target), text: i.text, place: i.place, people: i.impact.people, devices: i.impact.devices, servers: i.impact.servers, duty: i.duty, dutyBy: i.dutyBy, byMs: i.byMs, bk: i.bk, stages: i.stages.map(s => ({ n: s.name, ms: s.ms })), start: i.start ? i.start + shift : 0, by: i.by ? i.by + shift : 0, mine: !!(i.byPlayer || i.byPlayerBy), lat: +i.lat.toFixed(3), lon: +i.lon.toFixed(3), line, sites: hitLine(hits), fav }
 }
 /** The course of a repair as the native side calculates it: when people come back and when everything works. */
 export function course(t: Track, start = t.start, by = t.by) {
@@ -33,14 +39,22 @@ export function course(t: Track, start = t.start, by = t.by) {
 }
 /** Which incidents become notifications: size filter, quiet hours, grouping. The daily limit is applied when a notification is shown. */
 export function buildNotes(sim: Sim, planned: PlannedIncident[], set: NotifySettings, realNow: number): NotePlan {
-  const shift = realNow - sim.s.time, tracks: Track[] = sim.s.incidents.map(i => trackOf(sim, i, shift)), notes: Note[] = []
+  const shift = realNow - sim.s.time, tracks: Track[] = sim.s.incidents.map(i => trackOf(sim, i, shift)), notes: Note[] = [], bells = (sim.s.bells ?? []).length
   if (set.on) for (const p of planned) {
-    if (notes.length >= NOTES_MAX) break
-    const at = p.at + shift; if (at < realNow || (set.onlyBig && p.impact.people < 1e6) || (set.quiet && inQuiet(at, set.quietFrom, set.quietTo))) continue
-    tracks.push(trackOf(sim, sim.make(p, true), shift)); const last = notes[notes.length - 1]
+    if (notes.length >= NOTES_MAX || tracks.length >= NOTES_MAX * 2) break
+    const at = p.at + shift; if (at < realNow) continue
+    // a favourite site has its own notifications, so its incidents are kept even when they are too small for an ordinary one
+    const silent = (set.onlyBig && p.impact.people < 1e6) || (set.quiet && inQuiet(at, set.quietFrom, set.quietTo)); if (silent && !bells) continue
+    const track = trackOf(sim, sim.make(p, true), shift); if (silent && !track.fav.length) continue
+    tracks.push(track); if (silent) continue; const last = notes[notes.length - 1]
     if (last && at - last.at < GROUP_MS && last.tracks.length < 6) last.tracks.push(tracks.length - 1); else notes.push({ id: 1000 + notes.length, at, tracks: [tracks.length - 1] })
   }
-  return { v: 1, planId: sim.s.planId, savedAt: realNow, set, tracks, notes }
+  return { v: 1, planId: sim.s.planId, savedAt: realNow, set, tracks, notes, hold: heldSites(sim) }
+}
+/** Sites that will not recover by themselves: the player has switched off or broken something under them. */
+function heldSites(sim: Sim): string[] {
+  const now = sim.sites.now()
+  return (sim.s.bells ?? []).filter(a => { const i = APP_IDX.get(a); return i !== undefined && now[i].world > 0 && sim.sites.causes(i).some(c => (c.kind === 'off' && !(c.ids ?? []).every(id => sim.s.offs[id]?.up)) || (c.kind === 'break' && c.score > 0)) })
 }
 export const leftText = (ms: number) => `осталось около ${duration(roughly(ms))}`
 /** Nobody needs the minutes of a repair that lasts for weeks. */

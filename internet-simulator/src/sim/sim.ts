@@ -68,7 +68,7 @@ export class Sim {
     this.sites = new Sites(this, share ? share.sites.model : new AppModel(this.w)); this.recomputeOffs()
   }
   private newNet() { const day = Date.UTC(2026, 2, 11); return new Network(this.w, HOURS.map(h => this.load.normalAll(day + h * HOUR).traffic.map(v => v * MBPS_PER_USER * 1e-6 * (1 - CACHE)))) }
-  entityIds() { return [...new Set(this.w.nodes.map(n => 'p:' + groupOf(n))), ...this.w.nodes.map(n => n.id), ...this.w.cables.map(c => c.id), ...this.data.countries.map(c => 'c:' + c.cc), ...SERVICES.map(v => 's:' + v.id), ...APPS.map(a => 'a:' + a.id)] }
+  entityIds() { return [...new Set(this.w.nodes.map(n => 'p:' + groupOf(n))), ...this.w.nodes.map(n => n.id), ...this.w.cables.map(c => c.id), ...this.data.countries.map(c => 'c:' + c.cc), ...SERVICES.map(v => 's:' + v.id), ...APPS.map(a => 'a:' + a.id), ...APPS.map(a => 'h:' + a.id)] }
   // ------------------------------------------------------------------ helpers
   private base = new Map<string, NodeState>()
   private rand() { return nextRand(this.s) }
@@ -663,7 +663,7 @@ export class Sim {
     for (const id of ids) { if (!this.isOn(id)) continue; const o = this.offOf(id, 1 - (this.w.node(id) ? this.cutShare(id) : 0)); servers += o.servers; for (const [c, v] of o.by) add[c] += v; this.assumed.push(id) }
     const hits = this.sites.forecast(ids.filter(id => this.isOn(id)).map(id => ({ id, w: 1, by: this.offOf(id, 1).by })))
     this.assumed = []; let people = 0, devices = 0; for (let c = 0; c < C.length; c++) { const p = Math.max(0, Math.min(this.demand[c] * 0.97 - this.offline[c], add[c] * this.demand[c])); people += p; devices += p * C[c].dev }
-    return { people: Math.round(people), devices: Math.round(devices), servers, sites: hits.map(({ id, name, world, worst, n }) => ({ id, name, world, worst, n })) }
+    return { people: Math.round(people), devices: Math.round(devices), servers, sites: hits.map(({ id, name, world, worst, n, where }) => ({ id, name, world, worst, n, where })) }
   }
   groupIds(g: string): string[] {
     if (g.startsWith('c:')) { const cc = g.slice(2); return [...this.w.nodes.filter(n => n.cc === cc && n.t !== 'sat').map(n => n.id), g] }
@@ -730,7 +730,7 @@ export class Sim {
     let l = 0; C.forEach((c, i) => { const max = (c.pop * c.share) / 100; put('c:' + c.cc, Math.min(1.3, L.countryLoad(i)), r?.latency[i] ?? 0, (this.demand[i] - this.offline[i]) / Math.max(1, max)); l += (r?.latency[i] ?? 0) * this.demand[i] })
     this.services().forEach((x, k) => put('s:' + x.id, L.svc[k], x.health * 1000, L.svcUsers[k] / 4e9))
     for (const id of M.ids) if (id.startsWith('p:')) { const g = L.groupLoad(id.slice(2)); put(id, g.load, g.temp, Math.min(2, g.users / 1e9)) }
-    this.sites.now().forEach((x, i) => put('a:' + APPS[i].id, x.e, x.t, x.users / Math.max(1, APPS[i].mau * 6e4)))
+    this.sites.now().forEach((x, i) => put('a:' + APPS[i].id, x.e, x.t, x.users / Math.max(1, APPS[i].mau * 6e4))); this.sites.now().forEach((x, i) => put('h:' + APPS[i].id, x.users ? x.hurt / x.users : 0, 0, 0))
     M.record(this.s.time, v, [this.online, this.totalOffline, this.worldTraffic(), l / Math.max(1, this.totalDemand), this.worldLoad(), this.serversDown])
   }
 

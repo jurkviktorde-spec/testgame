@@ -14,8 +14,8 @@ class PlanTest {
     private val press = Store.parse(fx.getJSONArray("press").toString())
     private fun at(s: String) = LocalDateTime.parse(s).atZone(zone).toInstant().toEpochMilli()
 
-    private fun track(id: String, at: Long, people: Int = 2000000, repair: Long = 6 * H, mine: Boolean = false) = """{"id":"$id","at":$at,"title":"Обрыв $id","short":"$id","text":"т","place":"п","people":$people,"devices":${people * 2},"servers":1240,"duty":${8 * H},"dutyBy":${2 * H},"byMs":${10 * M},"bk":0.9,"stages":[{"n":"А","ms":${repair / 2}},{"n":"Б","ms":${repair / 2}}],"start":0,"by":0,"mine":$mine,"lat":1,"lon":2,"line":[]}"""
-    private fun plan(tracks: List<String>, notes: List<Pair<Long, List<Int>>>, set: String = "{\"on\":true,\"maxPerDay\":5,\"quiet\":true,\"quietFrom\":1320,\"quietTo\":480}") = Plan(JSONObject("""{"planId":"x","set":$set,"tracks":[${tracks.joinToString(",")}],"notes":[${notes.withIndex().joinToString(",") { (i, n) -> """{"id":${1000 + i},"at":${n.first},"tracks":${n.second}}""" }}]}"""), zone)
+    private fun track(id: String, at: Long, people: Int = 2000000, repair: Long = 6 * H, mine: Boolean = false, fav: String = "") = """{"id":"$id","at":$at,"title":"Обрыв $id","short":"$id","text":"т","place":"п","people":$people,"devices":${people * 2},"servers":1240,"duty":${8 * H},"dutyBy":${2 * H},"byMs":${10 * M},"bk":0.9,"stages":[{"n":"А","ms":${repair / 2}},{"n":"Б","ms":${repair / 2}}],"start":0,"by":0,"mine":$mine,"lat":1,"lon":2,"line":[],"sites":"","fav":[$fav]}"""
+    private fun plan(tracks: List<String>, notes: List<Pair<Long, List<Int>>>, set: String = "{\"on\":true,\"maxPerDay\":5,\"quiet\":true,\"quietFrom\":1320,\"quietTo\":480}", hold: String = "", saved: Long = 0) = Plan(JSONObject("""{"planId":"x","savedAt":$saved,"hold":[$hold],"set":$set,"tracks":[${tracks.joinToString(",")}],"notes":[${notes.withIndex().joinToString(",") { (i, n) -> """{"id":${1000 + i},"at":${n.first},"tracks":${n.second}}""" }}]}"""), zone)
     private fun shown() = Shown(JSONObject())
 
     @Test fun sameCourseAsSimulation() { val a = fx.getJSONArray("courses"); assertTrue(a.length() > 40); for (i in 0 until a.length()) { val o = a.getJSONObject(i); val c = plan.course(plan.tracks.first { it.id == o.getString("id") }, press); assertEquals(o.getLong("start"), c.start); assertEquals(o.getLong("by"), c.by); assertEquals(o.getLong("back"), c.back); assertEquals(o.getLong("end"), c.end) } }
@@ -47,5 +47,26 @@ class PlanTest {
     @Test fun missedAlertsBecomeOne() { val d = at("2026-12-20T09:00:00"); val p = plan(listOf(track("a", d), track("b", d + H), track("old", d - 40 * H)), listOf(d - 40 * H to listOf(2), d to listOf(0), d + H to listOf(1))); val l = Decide.due(p, emptyList(), shown(), d + 2 * H, false); assertEquals(1, l.size); assertEquals(listOf("a", "b"), (l[0] as Show.Alert).tracks.map { it.id }) }
     @Test fun switchedOff() { val d = at("2026-12-20T09:00:00"); assertEquals(null, plan(listOf(track("a", d)), listOf(d to listOf(0)), "{\"on\":false}").next(emptyList(), emptySet())) }
     @Test fun stateSurvivesStorage() { val s = shown(); s.done += "x"; s.days["2026-12-20"] = 3; val r = Shown(JSONObject(s.json().toString())); assertTrue("x" in r.done); assertEquals(3, r.days["2026-12-20"]) }
+    private fun fav(a: String, ok: Boolean = false) = """{"a":"$a","n":"$a","s":"не работает","ok":$ok}"""
+    @Test fun favouriteSites() {
+        val d = at("2026-12-20T09:00:00"); val end = d + 14 * H // the crew on duty starts after 8 h and works 6 h
+        val p = plan(listOf(track("a", d, fav = fav("outlook"))), emptyList()); assertEquals(listOf(Kind.FAV, Kind.FAVOK), p.events(emptyList()).map { it.kind }); assertEquals(at("2026-12-21T08:00:00"), p.events(emptyList())[1].at)
+        val s = shown(); val l = Decide.due(p, emptyList(), s, d, false); assertEquals(1, l.size); assertTrue(!(l[0] as Show.Site).ok); assertEquals(1, s.days["2026-12-20"])
+        val g = Decide.due(p, emptyList(), s, at("2026-12-21T08:00:00"), false); assertTrue((g.single() as Show.Site).ok)
+        // with the detour the site comes back at once
+        val q = plan(listOf(track("a", d, fav = fav("outlook", true))), emptyList()); assertEquals(d + 2 * H + 10 * M, q.events(emptyList())[1].at); assertTrue(end > d)
+    }
+    @Test fun favouriteStaysQuietWhileSomethingElseBreaksIt() {
+        val d = at("2026-12-20T09:00:00"); val a = track("a", d, repair = 2 * H, fav = fav("outlook", true) + "," + fav("teams", true)); val b = track("b", d + H, repair = 2 * H, fav = fav("outlook"))
+        val e = plan(listOf(a, b), emptyList()).events(emptyList()).filter { it.kind == Kind.FAVOK }; assertEquals(listOf("teams"), e[0].fav.map { it.app }); assertEquals(listOf("outlook"), e[1].fav.map { it.app })
+        assertEquals(listOf(Kind.FAV, Kind.FAVOK), plan(listOf(track("a", d, fav = fav("outlook") + "," + fav("teams"))), emptyList(), hold = "\"outlook\"").events(emptyList()).onEach { assertEquals(listOf("teams"), it.fav.map { f -> f.app }) }.map { it.kind })
+    }
+    @Test fun favouriteRespectsNightAndLimit() {
+        val n = at("2026-12-20T23:00:00"); val s = shown(); val p = plan(listOf(track("a", n, fav = fav("outlook"))), emptyList()); assertEquals(listOf(Kind.FAVOK), p.events(emptyList()).map { it.kind }); assertEquals(0, Decide.due(p, emptyList(), s, n + 20 * H, false).size)
+        val d = at("2026-12-20T09:00:00"); val full = shown(); full.days["2026-12-20"] = 5; assertEquals(0, Decide.due(plan(listOf(track("a", d, fav = fav("outlook"))), emptyList()), emptyList(), full, d, false).size)
+        // an outage that the player has seen in the game: only the good news is left
+        val seen = plan(listOf(track("a", d, repair = H, fav = fav("outlook", true))), emptyList(), saved = d + M); val l = Decide.due(seen, emptyList(), shown(), d + 3 * H, false); assertTrue((l.single() as Show.Site).ok)
+    }
+    @Test fun planCarriesSites() { assertTrue(plan.tracks.any { it.sites.isNotEmpty() }); assertTrue(plan.tracks.any { it.fav.isNotEmpty() }) }
     companion object { const val M = 60000L; const val H = 3600000L }
 }

@@ -8,7 +8,7 @@ import { sim } from './helpers'
 
 /** Writes the file from which the Kotlin tests check that Android calculates exactly the same as the simulation. */
 it('фикстура для Kotlin: те же моменты, числа и подписи', () => {
-  const now = Date.UTC(2026, 11, 20, 9), s = sim(7, now), a = s.trigger('anchor', 'cable:marea')!; s.fix(a.id); s.trigger('power', 'cloud:aws:us-east-1')
+  const now = Date.UTC(2026, 11, 20, 9), s = sim(7, now), a = (s.s.bells = ['outlook', 'youtube', 'fortnite'], s.trigger('anchor', 'cable:marea'))!; s.fix(a.id); s.trigger('power', 'cloud:aws:us-east-1')
   const planned = s.plan(now), plan = buildNotes(s, planned, DEFAULTS.notify, now); expect(plan.notes.length).toBeGreaterThan(10)
   const press: NativeAction[] = plan.tracks.slice(0, 40).flatMap((t, k) => [{ id: t.id, at: t.at + (k % 7) * 400000, act: 'fix' as const }, ...(k % 2 ? [{ id: t.id, at: t.at + 200000 + k * 90000, act: 'by' as const }] : [])])
   const courses = plan.tracks.slice(0, 80).map(t => { const f = press.find(p => p.id === t.id && p.act === 'fix'), b = press.find(p => p.id === t.id && p.act === 'by'); return { id: t.id, ...course(t, t.start || (f ? Math.min(Math.max(f.at, t.at), t.at + t.duty) : 0), t.by || (b ? Math.min(Math.max(b.at, t.at), t.at + t.dutyBy) : 0)) } })

@@ -9,6 +9,9 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import android.graphics.Typeface
+import android.text.TextPaint
+import android.text.TextUtils
 import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.atan2
@@ -22,7 +25,7 @@ import kotlin.math.sqrt
 object MapImage {
     private const val W = 900
     private const val H = 450
-    fun draw(c: Context, l: List<Track>, color: Int): Bitmap {
+    fun draw(c: Context, l: List<Track>, color: Int, caption: String = ""): Bitmap {
         val out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); val cv = Canvas(out); cv.drawColor(0xFF05080B.toInt())
         // the middle of all places on the sphere
         var x = 0.0; var y = 0.0; var z = 0.0; for (t in l) { val a = Math.toRadians(t.lat); val o = Math.toRadians(t.lon); x += cos(a) * cos(o); y += cos(a) * sin(o); z += sin(a) }
@@ -49,6 +52,11 @@ object MapImage {
             val p = spot(t.lat, t.lon) ?: continue; val z0 = ((0.035 + sqrt(t.people / 1e6) * 0.016).coerceIn(0.04, 0.32) * r).toFloat().coerceIn(34f, H * 0.46f)
             pen.style = Paint.Style.FILL; pen.shader = RadialGradient(p[0], p[1], z0, intArrayOf(color and 0x99FFFFFF.toInt(), color and 0x44FFFFFF, color and 0x22FFFFFF), null, Shader.TileMode.CLAMP); cv.drawCircle(p[0], p[1], z0, pen); pen.shader = null
             pen.style = Paint.Style.STROKE; pen.color = color; pen.strokeWidth = 4f; cv.drawCircle(p[0], p[1], z0, pen); pen.style = Paint.Style.FILL; pen.color = Color.WHITE; cv.drawCircle(p[0], p[1], 9f, pen); pen.color = color; cv.drawCircle(p[0], p[1], 6f, pen)
+        }
+        if (caption.isNotEmpty()) {
+            pen.style = Paint.Style.FILL; pen.color = 0xE605080B.toInt(); cv.drawRect(0f, H - 78f, W.toFloat(), H.toFloat(), pen); pen.color = color; cv.drawRect(0f, H - 78f, 8f, H.toFloat(), pen)
+            pen.color = Color.WHITE; pen.textSize = 38f; pen.typeface = Typeface.DEFAULT_BOLD; while (pen.measureText(caption) > W - 56 && pen.textSize > 28f) pen.textSize -= 1f
+            cv.drawText(TextUtils.ellipsize(caption, TextPaint(pen), W - 56f, TextUtils.TruncateAt.END).toString(), 32f, H - 39f - (pen.ascent() + pen.descent()) / 2, pen)
         }
         return out
     }

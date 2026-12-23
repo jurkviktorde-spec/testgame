@@ -8,7 +8,7 @@ import { hash01 } from './rng'
 import type { Sim } from './sim'
 import type { Incident } from './types'
 
-export interface Hit { i: number; id: string; name: string; world: Status; worst: Status; n: number /* countries with that worst state */; e: number; hurt: number }
+export interface Hit { where: string /* the country, if it is only one */; i: number; id: string; name: string; world: Status; worst: Status; n: number /* countries with that worst state */; e: number; hurt: number }
 export interface Cause { id: string; kind: Trouble['kind']; inc?: string; ids?: string[]; text: string; score: number }
 export interface Link { role: 'user' | 'isp' | 'dns' | 'cdn' | 'cable' | 'dc'; title: string; name: string; id: string; st: 0 | 1 | 2 | 3; note: string; cause?: Cause }
 const round3 = (v: number) => Math.round(v * 1000) / 1000
@@ -79,9 +79,9 @@ export class Sites {
   private hitsOf(h: Health, t: number, before?: AppState[]): Hit[] {
     const out: Hit[] = []
     for (const i of this.model.reached(h)) {
-      const x = this.model.app(i, h, t, undefined, { floor: before ? 0 : 0.05 }), b = before?.[i]; let worst = 0, n = 0
-      for (let c = 0; c < x.st.length; c++) { const s = x.st[c]; if (s > 3 || !s || (b && s <= b.st[c])) continue; if (s > worst) { worst = s; n = 1 } else if (s === worst) n++ }
-      if (worst) out.push({ i, id: APPS[i].id, name: APPS[i].name, world: b && x.world <= b.world ? 0 : x.world, worst: worst as Status, n, e: x.e, hurt: x.hurt - (b?.hurt ?? 0) })
+      const x = this.model.app(i, h, t, undefined, { floor: before ? 0 : 0.05 }), b = before?.[i]; let worst = 0, n = 0, one = 0
+      for (let c = 0; c < x.st.length; c++) { const s = x.st[c]; if (s > 3 || !s || (b && s <= b.st[c])) continue; if (s > worst) { worst = s; n = 1; one = c } else if (s === worst) n++ }
+      if (worst) out.push({ where: n === 1 ? inCountry(this.sim.w.data.countries[one].cc, this.sim.w.data.countries[one].name) : '', i, id: APPS[i].id, name: APPS[i].name, world: b && x.world <= b.world ? 0 : x.world, worst: worst as Status, n, e: x.e, hurt: x.hurt - (b?.hurt ?? 0) })
     }
     return out.sort((a, b) => b.hurt - a.hurt)
   }
@@ -90,6 +90,8 @@ export class Sites {
     const key = `${i.id}:${i.at}:${i.target}`, have = this.hits.get(key); if (have) return have
     const l = this.hitsOf(this.model.health([this.ofIncident(i, 1)]), i.at); if (this.hits.size > 600) this.hits.clear(); this.hits.set(key, l); return l
   }
+  /** Whether a site works again as soon as the traffic goes around the breakage, long before the repair ends. */
+  backByDetour(i: Incident, app: number): boolean { const x = this.model.app(app, this.model.health([this.ofIncident(i, 1 - i.bk)]), i.at); return !x.world && !x.st.some(s => s === 2 || s === 3) }
   shares(l: Hit[]): [number, number][] { return l.filter(x => x.e > 0.003).map(x => [x.i, round3(x.e)]) }
   /** What switching these objects off adds to the present state. */
   forecast(offs: { id: string; w: number; by: [number, number][] }[]): Hit[] { if (!offs.length) return []; return this.hitsOf(this.model.health(this.troubles(offs)), this.sim.s.time, this.now()) }
@@ -165,12 +167,14 @@ export class Sites {
 export const VERB = ['работает', 'медленно открывается', 'работает с перебоями', 'не работает'] as const
 const dist = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => (a.lat - b.lat) ** 2 + ((((a.lon - b.lon + 540) % 360) - 180) * Math.cos((b.lat * Math.PI) / 180)) ** 2
 
+export const whereOf = (x: { n: number; where: string }) => x.where || `в ${x.n} ${plural(x.n, 'стране', 'странах', 'странах')}`
 /** "Не работают: Outlook, Teams": one line about the most noticeable sites, the same everywhere. */
 export function hitLine(l: Hit[], max = 3): string {
   if (!l.length) return ''
   // sites in the same condition form a group; the group that bothers most people is named
   const key = (x: Hit) => (x.world ? 10 + x.world : x.worst), sum = new Map<number, number>(); for (const x of l) sum.set(key(x), (sum.get(key(x)) ?? 0) + x.hurt * (key(x) % 10))
   const k = [...sum].sort((p, q) => q[1] - p[1] || q[0] - p[0])[0][0], w = k > 10, s = k % 10, g = l.filter(x => key(x) === k), names = g.slice(0, max).map(x => x.name).join(', ') + (g.length > max ? ` и ещё ${g.length - max}` : ''), one = g.length === 1
+  if (g.length > APPS.length * 0.7) return `Почти все сайты ${s === 1 ? 'медленно открываются' : s === 2 ? 'работают с перебоями' : 'не работают'}${w ? '' : ' ' + whereOf(g[0])}`
   const what = s === 3 ? (one ? 'Не работает' : 'Не работают') : s === 2 ? 'Работают с перебоями' : one ? 'Медленно открывается' : 'Медленно открываются'
-  return `${s === 2 && one ? 'Работает с перебоями' : what}${w ? '' : ` в ${g[0].n} ${plural(g[0].n, 'стране', 'странах', 'странах')}`}: ${names}`
+  return `${s === 2 && one ? 'Работает с перебоями' : what}${w ? '' : ' ' + whereOf(g[0])}: ${names}`
 }

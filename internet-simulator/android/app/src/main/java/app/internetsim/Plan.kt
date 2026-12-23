@@ -32,8 +32,13 @@ class Track(j: JSONObject) {
     val mine = j.getBoolean("mine")
     val lat = j.getDouble("lat")
     val lon = j.getDouble("lon")
+    /** The most noticeable sites in one line, for example "Не работают: Outlook, Teams". */
+    val sites: String = j.optString("sites")
+    val fav: List<Fav> = j.optJSONArray("fav")?.let { a -> List(a.length()) { a.getJSONObject(it).let { o -> Fav(o.getString("a"), o.getString("n"), o.getString("s"), o.getBoolean("ok")) } } } ?: emptyList()
     val line: DoubleArray = j.getJSONArray("line").let { a -> DoubleArray(a.length()) { a.getDouble(it) } }
 }
+/** A favourite site hit by an incident. `ok`: it recovers together with the detour. */
+data class Fav(val app: String, val name: String, val state: String, val ok: Boolean)
 class Note(val id: Int, val at: Long, val tracks: List<Track>)
 class NotifySet(j: JSONObject) {
     val on = j.optBoolean("on", true)
@@ -50,12 +55,14 @@ data class Press(val id: String, val at: Long, val act: String)
 /** The course of a repair. It must give the same moments as `course` in src/sim/notify.ts. */
 data class Course(val start: Long, val by: Long, val back: Long, val end: Long)
 
-enum class Kind { NEW, STAGE, BACK, END }
-data class Event(val at: Long, val kind: Kind, val key: String, val tracks: List<Track>, val noteId: Int)
+enum class Kind { NEW, STAGE, BACK, END, FAV, FAVOK }
+data class Event(val at: Long, val kind: Kind, val key: String, val tracks: List<Track>, val noteId: Int, val fav: List<Fav> = emptyList())
 
 /** Decides what has to be shown and when. Pure logic without Android, so that it can be tested on its own. */
 class Plan(j: JSONObject, private val zone: ZoneId = ZoneId.systemDefault()) {
     val planId: String = j.optString("planId")
+    val savedAt = j.optLong("savedAt")
+    private val hold: Set<String> = j.optJSONArray("hold")?.let { a -> List(a.length()) { a.getString(it) }.toSet() } ?: emptySet()
     val set = NotifySet(j.getJSONObject("set"))
     val tracks: List<Track> = j.getJSONArray("tracks").let { a -> List(a.length()) { Track(a.getJSONObject(it)) } }
     val notes: List<Note> = j.getJSONArray("notes").let { a -> List(a.length()) { n -> a.getJSONObject(n).let { o -> Note(o.getInt("id"), o.getLong("at"), o.getJSONArray("tracks").let { t -> List(t.length()) { tracks[t.getInt(it)] } }) } } }
@@ -72,6 +79,9 @@ class Plan(j: JSONObject, private val zone: ZoneId = ZoneId.systemDefault()) {
     }
     fun mine(t: Track, presses: List<Press>) = t.mine || presses.any { it.id == t.id }
     fun noteIdOf(t: Track): Int = notes.firstOrNull { n -> n.tracks.any { it.id == t.id } }?.takeIf { it.tracks.size == 1 }?.id ?: (500000 + (t.id.hashCode() and 0xffff))
+
+    fun favIdOf(t: Track): Int = 600000 + (t.id.hashCode() and 0xffff)
+    private fun okAt(t: Track, f: Fav, presses: List<Press>): Long = course(t, presses).let { if (f.ok) it.back else it.end }
 
     fun inQuiet(ms: Long): Boolean {
         if (!set.quiet || set.quietFrom == set.quietTo) return false
@@ -97,6 +107,12 @@ class Plan(j: JSONObject, private val zone: ZoneId = ZoneId.systemDefault()) {
             for (k in 0 until t.stages.size - 1) { x += t.stages[k].second; out += Event(x, Kind.STAGE, "s${t.id}:$k", listOf(t), id) }
             if (c.end - c.back > 30 * MIN && t.bk > 0) out += Event(afterQuiet(c.back), Kind.BACK, "b${t.id}", listOf(t), id)
             out += Event(afterQuiet(c.end), Kind.END, "e${t.id}", listOf(t), id)
+        }
+        for (t in tracks) {
+            val l = t.fav.filter { it.app !in hold }; if (l.isEmpty()) continue
+            val id = favIdOf(t); if (t.at >= savedAt && !inQuiet(t.at)) out += Event(t.at, Kind.FAV, "f${t.id}", listOf(t), id, l)
+            // good news about a site only when nothing else keeps it broken
+            for ((at, g) in l.groupBy { okAt(t, it, presses) }) { val free = g.filter { f -> tracks.none { u -> u.id != t.id && u.at <= at && u.fav.any { it.app == f.app && okAt(u, it, presses) > at } } }; if (free.isNotEmpty()) out += Event(afterQuiet(at), Kind.FAVOK, "g${t.id}:$at", listOf(t), id, free) }
         }
         return out.sortedBy { it.at }
     }
@@ -142,6 +158,8 @@ sealed class Show {
     class Alert(val noteId: Int, val tracks: List<Track>) : Show()
     /** `loud` false: only refresh a notification that is still there. */
     class Update(val noteId: Int, val track: Track, val kind: Kind, val loud: Boolean) : Show()
+    /** A favourite site stopped working (`ok` false) or works again. */
+    class Site(val noteId: Int, val track: Track, val sites: List<Fav>, val ok: Boolean, val loud: Boolean) : Show()
 }
 object Decide {
     /** Handles everything that is due. Several missed alerts become one. */
@@ -154,6 +172,15 @@ object Decide {
             when (e.kind) {
                 Kind.NEW -> { if (p.inQuiet(now)) continue; val l = e.tracks.filter { p.course(it, presses).end > now && !p.mine(it, presses) }; if (l.isNotEmpty()) { fresh += l; noteId = e.noteId } }
                 Kind.STAGE -> if (now - e.at < 6 * 60 * Plan.MIN) out += Show.Update(e.noteId, e.tracks[0], Kind.STAGE, false)
+                Kind.FAV -> {
+                    val day = p.day(now); val l = e.fav.filter { f -> val c = p.course(e.tracks[0], presses); (if (f.ok) c.back else c.end) > now }
+                    if (l.isEmpty() || p.inQuiet(now) || (shown.days[day] ?: 0) >= p.set.maxPerDay) continue
+                    shown.days.merge(day, 1, Int::plus); shown.done += "F${e.tracks[0].id}"; out += Show.Site(e.noteId, e.tracks[0], l, false, true)
+                }
+                Kind.FAVOK -> {
+                    if ("F${e.tracks[0].id}" !in shown.done && e.tracks[0].at >= p.savedAt) continue
+                    val day = p.day(now); val loud = (shown.days[day] ?: 0) < p.set.maxPerDay && !p.inQuiet(now); if (loud) shown.days.merge(day, 1, Int::plus); out += Show.Site(e.noteId, e.tracks[0], e.fav, true, loud)
+                }
                 else -> { val day = p.day(now); val loud = (shown.days[day] ?: 0) < p.set.maxPerDay && !p.inQuiet(now); if (loud) shown.days.merge(day, 1, Int::plus); out += Show.Update(e.noteId, e.tracks[0], e.kind, loud) }
             }
         }
