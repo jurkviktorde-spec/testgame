@@ -1,1 +1,1 @@
-APK 1.3.0 с картой мира весит около 150 МБ. GitHub не принимает файлы больше 100 МБ, поэтому он лежит в файлах проекта: `internet-simulator/InternetSimulator.apk`. Собрать самому: см. `DECISIONS.md` и `android/`.
+APK 1.4.0 с картой мира весит около 150 МБ. GitHub не принимает файлы больше 100 МБ, поэтому он лежит в файлах проекта: `internet-simulator/InternetSimulator.apk`. Собрать самому: см. `DECISIONS.md` и `android/`.

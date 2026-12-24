@@ -59,10 +59,10 @@ const target = (x: Screen | undefined) => (x && x.k !== 'isp' && x.k !== 'fon' &
 export function App() {
   const cv = useRef<HTMLCanvasElement>(null), lab = useRef<HTMLDivElement>(null), ready = use(ui, u => u.ready), error = use(ui, u => u.error), stack = use(ui, u => u.stack), mode = use(ui, u => u.mode), wide = use(ui, u => (u.placing ? 1 : 0) + (u.picking ? 2 : 0)), chips = use(live, v => (v.slow?.incidents.length ?? 0) > 0)
   useEffect(() => {
-    const g = new Globe(cv.current!, lab.current!, live.v.w); G.v = g; if (TEST) (window as unknown as { __g: unknown }).__g = { globe: g, live, ui, nav, sim, prefs, bridge, shift }; g.onTap = tap; let w = live.v.w
+    const g = new Globe(cv.current!, lab.current!, live.v.w); G.v = g; g.pause(true); if (TEST) (window as unknown as { __g: unknown }).__g = { globe: g, live, ui, nav, sim, prefs, bridge, shift }; g.onTap = tap; let w = live.v.w
     const offSnap = onSnap((s, slow) => { if (live.v.w !== w) { w = live.v.w; g.setWorld(w) } g.update(s, slow); watchSites(s, slow) }), offEv = onEvent(event), unlock = () => { audio.unlock(); }
-    window.addEventListener('pointerdown', unlock, { once: true, capture: true }); window.addEventListener('resize', pad); document.addEventListener('visibilitychange', () => g.pause(document.visibilityState === 'hidden' || ui.v.mode !== 'world'))
-    void Promise.all([boot(), g.ready]).then(async () => { g.setQuality(prefs.v.quality); g.spin = prefs.v.spin; g.setShow({ clouds: prefs.v.clouds }); pad(); const id = await bridge.takeOpen(); if (id) openFromNote(id) }).catch(e => ui.set({ error: String(e?.message ?? e) }))
+    window.addEventListener('pointerdown', unlock, { once: true, capture: true }); window.addEventListener('resize', pad); document.addEventListener('visibilitychange', () => g.pause(document.visibilityState === 'hidden' || !ui.v.ready || ui.v.mode !== 'world'))
+    void Promise.all([boot(), g.ready]).then(async () => { g.setQuality(prefs.v.quality); g.spin = prefs.v.spin; g.setShow({ clouds: prefs.v.clouds }); pad(); g.pause(document.visibilityState === 'hidden' || ui.v.mode !== 'world'); const id = await bridge.takeOpen(); if (id) openFromNote(id) }).catch(e => ui.set({ error: String(e?.message ?? e) }))
     bridge.onOpen(openFromNote); bridge.onBack(goBack); const war = setInterval(() => { if (document.visibilityState === 'visible' && ui.v.ready && ui.v.mode === 'world') void sim.battle().then(b => g.setBattle(b)).catch(() => {}) }, 1200), t = setInterval(() => { if (view.v.layer === 'uptime') void sim.uptimeLayer().then(u => g.setUptime(u)) }, 8000)
     return () => { offSnap(); offEv(); clearInterval(t); clearInterval(war); g.stop() }
   }, [])

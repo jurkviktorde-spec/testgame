@@ -10,7 +10,7 @@ import { go, type Info } from './state'
 
 export const usd = (v: number) => `${v < 0 ? '−' : ''}${Math.abs(v) >= 1e4 ? big(Math.abs(v)) : int(Math.abs(v))}\u00a0$`
 export const fine = (v: number) => (v > 0 && v < 1 ? 'меньше 1' : big(Math.floor(v)))
-export const part = (v: number) => (v <= 0 ? '0%' : v < 0.0001 ? 'меньше 0,01%' : v < 0.01 ? `${comma(v * 100, 2)}%` : v < 0.1 || (v > 0.99 && v < 1) ? `${comma(v * 100, 1)}%` : pct(v))
+export const part = (v: number) => (v <= 0 ? '0%' : v < 0.0001 ? '<0,01%' : v < 0.01 ? `${comma(v * 100, 2).replace(/,?0+$/, '')}%` : v < 0.1 || (v > 0.99 && v < 1) ? `${comma(v * 100, 1).replace(/,0$/, '')}%` : pct(v))
 export const PART: Record<Part, string> = { price: 'Цена', bat: 'Батарея', cam: 'Камера', fast: 'Скорость', upd: 'Обновления', rel: 'Надёжность', soft: 'Система' }
 interface Metric { n: string; f: (v: number) => string; x: string; now: (i: Info) => number; max?: number; low?: true /* the axis does not start at 0 */ }
 export const METRIC: Record<Key, Metric> = {

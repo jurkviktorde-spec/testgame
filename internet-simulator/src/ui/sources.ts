@@ -22,6 +22,8 @@ export const SOURCES: { what: string; from: string; lic: string }[] = [
   { what: 'Где живут люди', from: 'Kontur Population', lic: 'CC BY 4.0' },
   { what: 'Рельеф', from: 'AWS Terrain Tiles: SRTM, GMTED и другие', lic: 'с указанием авторства' },
   { what: 'Операторы связи, доли и цены', from: 'регуляторы, отчёты компаний, новости, 2024–2026', lic: 'открытые факты, неточное помечено как оценка' },
+  { what: 'Какими телефонами пользуются люди', from: 'StatCounter Global Stats, сентябрь и ноябрь 2026', lic: 'CC BY-SA 3.0' },
+  { what: 'Сколько телефонов продаётся в мире', from: 'Omdia, Counterpoint, М.Видео, 2026', lic: 'открытые факты, числа округлены' },
   { what: 'Плоская карта', from: 'MapLibre GL JS', lic: 'BSD-3-Clause' },
   { what: 'Программные библиотеки', from: 'three.js, Preact, Capacitor', lic: 'MIT' },
 ]
