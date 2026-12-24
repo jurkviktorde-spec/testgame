@@ -1,1 +1,1 @@
-APK 1.4.0 с картой мира весит около 150 МБ. GitHub не принимает файлы больше 100 МБ, поэтому он лежит в файлах проекта: `internet-simulator/InternetSimulator.apk`. Собрать самому: см. `DECISIONS.md` и `android/`.
+APK 1.4.0 с картой мира весит около 150 МБ и хранится через Git LFS: `InternetSimulator.apk` в этой папке. Скачать: кнопка «Download raw file» на странице файла. Копия лежит в файлах проекта. Собрать самому: см. `DECISIONS.md` и `android/`.
