@@ -12,7 +12,7 @@ import type { AttackKind, Incident, PlannedIncident } from './types'
  * From these numbers the native code follows the repair exactly like the simulation does: see `course`.
  */
 export interface Track {
-  id: string; at: number; title: string; short: string; text: string; place: string; people: number; devices: number; servers: number; towers?: number /* cell towers of the player's provider */
+  id: string; at: number; title: string; short: string; text: string; place: string; people: number; devices: number; servers: number; towers?: number /* cell towers of the player's provider */; phones?: 1 /* trouble of the player's phones: no servers and no towers */
   duty: number; dutyBy: number; byMs: number; bk: number; stages: { n: string; ms: number }[]; start: number; by: number; mine: boolean
   lat: number; lon: number; line: number[]
   atk?: AtkTrack

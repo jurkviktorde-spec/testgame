@@ -23,6 +23,7 @@ class Track(j: JSONObject) {
     val devices = j.getDouble("devices")
     val servers = j.getDouble("servers")
     val towers = j.optDouble("towers", 0.0)
+    val phones = j.optInt("phones", 0) == 1
     val duty = j.getLong("duty")
     val dutyBy = j.getLong("dutyBy")
     val byMs = j.getLong("byMs")
@@ -175,7 +176,7 @@ object Fmt {
         ms > 3600000L -> step(ms, 600000L)
         else -> max(60000L, step(ms, 60000L))
     }
-    fun counts(l: List<Track>) = listOfNotNull(l.sumOf { it.towers }.let { n -> if (n > 0) "Вышек: ${big(n)}" else null }, l.sumOf { it.servers }.let { n -> if (n > 0 || l.none { it.towers > 0 }) "Серверов: ${big(n)}" else null }).joinToString(" · ") + " · Устройств: ${big(l.sumOf { it.devices })} · Людей: ${big(l.sumOf { it.people })}"
+    fun counts(l: List<Track>) = if (l.all { it.phones }) "Телефонов: ${big(l.sumOf { it.devices })} · Людей: ${big(l.sumOf { it.people })}" else listOfNotNull(l.sumOf { it.towers }.let { n -> if (n > 0) "Вышек: ${big(n)}" else null }, l.sumOf { it.servers }.let { n -> if (n > 0 || l.none { it.towers > 0 || it.phones }) "Серверов: ${big(n)}" else null }).joinToString(" · ") + " · Устройств: ${big(l.sumOf { it.devices })} · Людей: ${big(l.sumOf { it.people })}"
 }
 
 /** What has been shown already. */

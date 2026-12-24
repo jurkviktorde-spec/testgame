@@ -5,6 +5,7 @@ import { DEFAULTS, type Settings } from '../sim/settings'
 import type { SimEvent } from '../sim/sim'
 import type { HistoryItem, Mine, NativeAction, WorldData } from '../sim/types'
 import { World } from '../sim/world'
+import type { FonScreen } from '../ui/fon/state'
 import type { IspScreen } from '../ui/isp/state'
 import type { Api, Away, Slow, Snap } from '../worker/host'
 import { audio, type Sfx } from './audio'
@@ -17,12 +18,12 @@ export type Screen =
   | { k: 'search'; pick?: 'compare' }
   | { k: 'sites'; pick?: 'break' } | { k: 'site' | 'probe' | 'breakit'; id: string } | { k: 'country'; id: string; slot: 'a' | 'b' }
   | { k: 'menu' | 'layers' | 'build' | 'stats' | 'busiest' | 'offlist' | 'chaos' | 'scenarios' | 'awards' | 'saves' | 'world' | 'settings' | 'about' | 'pro' | 'incidents' | 'ratings' | 'services' | 'notify' | 'rules' | 'bulk' | 'multi' | 'jobs' | 'mine' | 'people' | 'moods' }
-  | IspScreen
+  | IspScreen | FonScreen
   | { k: 'news'; tab?: 'press' | 'people'; topic?: string } | { k: 'mood'; id: string } | { k: 'train'; id?: string }
 export interface Placing { kind: 'dc' | 'cable' | 'mine'; preset?: Mine['preset']; rack?: Mine['size']; name?: string; move?: string /* an own object that is being moved */; count?: number; a: { lat: number; lon: number; cc: string; city: string; id?: string } | null; b: { lat: number; lon: number; cc: string; city: string; id?: string } | null; size: number }
 export interface SlotInfo { id: string; name: string; at: number; fixed: number; days: number; freq: string }
 export interface Toast { id: number; text: string; tone: 'ok' | 'info' | 'bad'; act?: { name: string; run: () => void } }
-export interface UI { mode: 'world' | 'isp'; ready: boolean; error: string; stack: Screen[]; toasts: Toast[]; alert: { id: string; title: string; text: string; n: number } | null; away: Away | null; placing: Placing | null; picking: boolean; picked: string[]; ask: 'notify' | null; tour: number; compare: string[]; end: 'win' | 'lose' | null }
+export interface UI { mode: 'world' | 'isp' | 'fon'; ready: boolean; error: string; stack: Screen[]; toasts: Toast[]; alert: { id: string; title: string; text: string; n: number } | null; away: Away | null; placing: Placing | null; picking: boolean; picked: string[]; ask: 'notify' | null; tour: number; compare: string[]; end: 'win' | 'lose' | null }
 interface Progress { ach: Record<string, number>; scen: Record<string, number> }
 
 export const live = new Store<{ s: Snap | null; slow: Slow | null; w: World }>({ s: null, slow: null, w: new World(worldData, { nodes: [], cables: [], sites: [], land: [], sats: [] }) })

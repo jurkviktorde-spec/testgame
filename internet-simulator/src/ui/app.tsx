@@ -20,6 +20,9 @@ import { ProbeScreen } from './probe'
 import { BreakSite, CountryPick, Site, Sites } from './sites'
 import { watchSites } from './watch'
 import { About, AskNotify, Awards, Notify, Saves, ScenarioEnd, Scenarios, Settings, Tour, WorldSettings } from './system'
+import { FonPage } from './fon/pages'
+import { closeFon, openFon } from './fon/state'
+import { FonView } from './fon/view'
 import { IspPage } from './isp/pages'
 import { closeIsp, isp, openIsp } from './isp/state'
 import { IspView } from './isp/view'
@@ -28,7 +31,7 @@ import { Build, Bulk, Busiest, Chaos, flyTo, Jobs, LayersScreen, Legend, MenuScr
 
 function show(x: Screen): ComponentChildren {
   switch (x.k) {
-    case 'isp': return <IspPage x={x} />
+    case 'isp': return <IspPage x={x} />; case 'fon': return <FonPage x={x} />
     case 'object': return <ObjectScreen id={x.id} />; case 'inc': return <IncScreen id={x.id} />; case 'result': return <Result item={x.item} />; case 'cluster': return <Cluster ids={x.ids} name={x.name} />; case 'uptime': return <Uptime id={x.id} />; case 'job': return <JobScreen id={x.id} />; case 'parts': return <Parts id={x.id} />
     case 'sites': return <Sites pick={x.pick} />; case 'site': return <Site id={x.id} />; case 'probe': return <ProbeScreen id={x.id} />; case 'breakit': return <BreakSite id={x.id} />; case 'country': return <CountryPick slot={x.slot} id={x.id} />
     case 'menu': return <MenuScreen />; case 'layers': return <LayersScreen />; case 'build': return <Build />; case 'stats': return <Stats />; case 'search': return <SearchScreen pick={x.pick} />; case 'busiest': return <Busiest />; case 'offlist': return <OffList />; case 'chaos': return <Chaos />; case 'scenarios': return <Scenarios />; case 'awards': return <Awards />; case 'news': return <News key={`${x.tab}${x.topic}`} tab={x.tab} topic={x.topic} />; case 'people': return <News tab="people" />; case 'moods': return <Moods />; case 'mood': return <Mood id={x.id} />; case 'mine': return <MyServers />; case 'train': return <Train id={x.id} />; case 'saves': return <Saves />
@@ -36,9 +39,9 @@ function show(x: Screen): ComponentChildren {
   }
 }
 /** Screens about one place stay low so that the globe is visible; lists and charts are taller. */
-const SMALL = new Set(['object', 'inc', 'cluster', 'job', 'layers', 'build', 'result', 'mood']), ISP_SMALL = new Set(['tower', 'place', 'zone', 'crowd', 'area', 'layers', 'holes']), landscape = () => window.innerWidth > window.innerHeight
+const SMALL = new Set(['object', 'inc', 'cluster', 'job', 'layers', 'build', 'result', 'mood']), ISP_SMALL = new Set(['tower', 'place', 'zone', 'crowd', 'area', 'layers', 'holes']), FON_SMALL = new Set(['land', 'layers']), landscape = () => window.innerWidth > window.innerHeight
 function Sheet() {
-  const st = use(ui, u => u.stack), top = st[st.length - 1], el = useRef<HTMLDivElement>(null), [tall, setTall] = useState(false), drag = useRef<{ y: number; h: number; t: number; moved: boolean } | null>(null), key = top ? JSON.stringify(top.k === 'result' ? { k: 'result', i: top.item.id } : top) : '', small = top && (SMALL.has(top.k) || (top.k === 'isp' && ISP_SMALL.has(top.p)))
+  const st = use(ui, u => u.stack), top = st[st.length - 1], el = useRef<HTMLDivElement>(null), [tall, setTall] = useState(false), drag = useRef<{ y: number; h: number; t: number; moved: boolean } | null>(null), key = top ? JSON.stringify(top.k === 'result' ? { k: 'result', i: top.item.id } : top) : '', small = top && (SMALL.has(top.k) || (top.k === 'isp' && ISP_SMALL.has(top.p)) || (top.k === 'fon' && FON_SMALL.has(top.p)))
   useEffect(() => { setTall(false) }, [key]); useEffect(() => { const b = el.current?.querySelector('.body'); if (b) b.scrollTop = 0; if (el.current) el.current.style.height = '' }, [key])
   useEffect(() => { pad() }, [key, tall])
   if (!top) return null
@@ -52,7 +55,7 @@ function pad() {
   const g = G.v; if (!g) return; const st = ui.v.stack, H = window.innerHeight, W = window.innerWidth, sheet = document.querySelector<HTMLElement>('.sheet'), dock = document.querySelector<HTMLElement>('.dock'), top = document.querySelector<HTMLElement>('.top')?.offsetHeight ?? 90
   if (landscape()) { const p = st.length ? Math.min(420, W * 0.52) : 0; g.setPadding({ l: st.length ? 0 : (dock?.offsetWidth ?? 300) + 16, r: p, t: 0, b: 0 }) } else g.setPadding({ l: 0, r: 0, t: top, b: st.length ? Math.min(sheet?.offsetHeight ?? H * 0.6, H * 0.62) : (dock?.offsetHeight ?? 190) })
 }
-const target = (x: Screen | undefined) => (x && x.k !== 'isp' && 'id' in x ? x.id ?? '' : x?.k === 'result' ? x.item.target : '')
+const target = (x: Screen | undefined) => (x && x.k !== 'isp' && x.k !== 'fon' && 'id' in x ? x.id ?? '' : x?.k === 'result' ? x.item.target : '')
 export function App() {
   const cv = useRef<HTMLCanvasElement>(null), lab = useRef<HTMLDivElement>(null), ready = use(ui, u => u.ready), error = use(ui, u => u.error), stack = use(ui, u => u.stack), mode = use(ui, u => u.mode), wide = use(ui, u => (u.placing ? 1 : 0) + (u.picking ? 2 : 0)), chips = use(live, v => (v.slow?.incidents.length ?? 0) > 0)
   useEffect(() => {
@@ -66,10 +69,10 @@ export function App() {
   const top = stack[stack.length - 1]
   useEffect(() => { const id = target(top); G.v?.select(id); if (top?.k === 'inc' || top?.k === 'job') flyTo(top.id); setTimeout(pad, 30) }, [top && JSON.stringify([top.k, target(top)])]); useEffect(() => { setTimeout(pad, 30) }, [wide, ready, chips])
   return <div class={`app ${stack.length ? 'open' : ''} ${mode}`}><div class="stage"><canvas ref={cv} aria-label="Глобус. Точки это дата-центры, линии это кабели" /><div class="labels" ref={lab} aria-hidden="true" /></div>
-    {ready && <>{mode === 'isp' ? <IspView /> : <><Top /><SideTools /><Legend /><Dock /><Placing /><Picking /></>}<Sheet />{mode === 'world' && <><Tour /><Alert /></>}<Toasts /><Away /><ScenarioEnd /><AskNotify /></>}{!ready && <div class="splash">{error ? <><h1>Не получилось запустить</h1><p>{error}</p></> : <><i /><h1>Симулятор интернета</h1><p>Соединяем континенты…</p></>}</div>}</div>
+    {ready && <>{mode === 'isp' ? <IspView /> : mode === 'fon' ? <FonView /> : <><Top /><SideTools /><Legend /><Dock /><Placing /><Picking /></>}<Sheet />{mode === 'world' && <><Tour /><Alert /></>}<Toasts /><Away /><ScenarioEnd /><AskNotify /></>}{!ready && <div class="splash">{error ? <><h1>Не получилось запустить</h1><p>{error}</p></> : <><i /><h1>Симулятор интернета</h1><p>Соединяем континенты…</p></>}</div>}</div>
 }
-function openFromNote(id: string) { ui.set({ alert: null, away: null }); if (id.startsWith('isp')) { openIsp(); setTimeout(() => nav.root({ k: 'isp', p: 'faults' }), 400); return } if (ui.v.mode !== 'world') closeIsp(); if (live.v.slow?.incidents.some(i => i.id === id)) nav.root({ k: 'inc', id }); else void sim.historyItem(id).then(h => { if (h) { nav.root({ k: 'result', item: h }); G.v?.flyTo(h.lat, h.lon, 1.7) } else if (id) nav.root({ k: 'incidents' }) }) }
-function goBack() { const u = ui.v; if (u.ask) return; if (u.away) ui.set({ away: null }); else if (u.placing || u.picking) { ui.set({ placing: null, picking: false, picked: [] }); G.v?.setPreview(null); G.v?.setMulti([]) } else if (isp.v.draw) isp.set({ draw: null }); else if (u.stack.length) nav.back(); else if (u.mode === 'isp') closeIsp(); else void bridge.background() }
+function openFromNote(id: string) { ui.set({ alert: null, away: null }); if (id.startsWith('isp')) { openIsp(); setTimeout(() => nav.root({ k: 'isp', p: 'faults' }), 400); return } if (id.startsWith('fon')) { openFon(); setTimeout(() => nav.root({ k: 'fon', p: 'faults' }), 400); return } if (ui.v.mode !== 'world') closeIsp(); if (live.v.slow?.incidents.some(i => i.id === id)) nav.root({ k: 'inc', id }); else void sim.historyItem(id).then(h => { if (h) { nav.root({ k: 'result', item: h }); G.v?.flyTo(h.lat, h.lon, 1.7) } else if (id) nav.root({ k: 'incidents' }) }) }
+function goBack() { const u = ui.v; if (u.ask) return; if (u.away) ui.set({ away: null }); else if (u.placing || u.picking) { ui.set({ placing: null, picking: false, picked: [] }); G.v?.setPreview(null); G.v?.setMulti([]) } else if (isp.v.draw) isp.set({ draw: null }); else if (u.stack.length) nav.back(); else if (u.mode === 'isp') closeIsp(); else if (u.mode === 'fon') closeFon(); else void bridge.background() }
 function tap(p: Pick) {
   const u = ui.v; if (u.placing) { if ('lat' in p) { if (p.lat < 91) placeAt(p.lat, p.lon) } else if (p.kind === 'node') { const n = live.v.w.node(p.id)!; placeAt(n.lat, n.lon) } else { const i = live.v.slow?.incidents.find(x => x.id === p.id); if (i) placeAt(i.lat, i.lon) } return }
   if (u.picking) { const ids = p.kind === 'cluster' ? p.nodes : p.kind === 'node' || p.kind === 'cable' ? [p.id] : []; if (!ids.length) return; feel('tap'); const all = ids.every(i => u.picked.includes(i)), next = all ? u.picked.filter(i => !ids.includes(i)) : [...new Set([...u.picked, ...ids])]; ui.set({ picked: next }); G.v?.setMulti(next); return }

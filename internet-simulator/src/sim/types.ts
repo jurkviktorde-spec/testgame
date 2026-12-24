@@ -101,6 +101,7 @@ export interface OldEntity { n: number; m: number; down: number; manual: number;
 
 export interface GameState {
   isp?: import('../isp/types').IspState /* the player's own provider, since 1.3.0 */
+  fon?: import('../fon/types').FonState /* the player's own phones, since 1.4.0 */
   v: 1; seed: number; rng: number; time: number /* UTC of the device */; name: string
   nodes: Record<string, Partial<NodeState>>; cables: Record<string, Partial<CableState>>
   custom: { nodes: NetNode[]; cables: Cable[]; sites: Site[]; land: [number, number, number][]; sats: { id: string; name: string; at: number; n: number }[] }

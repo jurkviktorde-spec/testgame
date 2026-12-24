@@ -1,4 +1,4 @@
-import { Bell, Clock3, Globe, Hammer, Layers, Menu, MessageCircle, Newspaper, Power, RadioTower, Route, Search, ShieldAlert, Star, TrendingUp, Undo2, Wrench, Zap, BarChart3, X, ShieldCheck, TriangleAlert } from 'lucide-preact'
+import { Bell, Clock3, Globe, Hammer, Layers, Menu, MessageCircle, Newspaper, Power, RadioTower, Route, Search, ShieldAlert, Star, TrendingUp, Undo2, Wrench, Zap, Smartphone, X, ShieldCheck, TriangleAlert } from 'lucide-preact'
 import { feel, live, nav, prefs, sfx, sim, toast, ui } from '../app/client'
 import { G } from '../app/globe-ref'
 import { use } from '../app/store'
@@ -9,6 +9,7 @@ import { roughly } from '../sim/notify'
 import { forecast, lossAt } from '../sim/repair'
 import type { AttackKind, Incident, Preset } from '../sim/types'
 import { Btn, gameNow, IconBtn, loadTone, nameOf, Num, useTick, type IconT } from './kit'
+import { openFon } from './fon/state'
 import { openIsp } from './isp/state'
 import { clock, clockSec, dayText } from './words'
 
@@ -68,7 +69,7 @@ export function Main() { use(live, v => v.s); const a = mainAction(); return <Bt
 
 export function Dock() {
   const bad = use(live, v => v.s?.apps.reduce((a, x) => a + (x ? 1 : 0), 0) ?? 0), slow = use(live, v => v.slow), placing = use(ui, u => u.placing), picking = use(ui, u => u.picking); if (placing || picking) return null
-  return <div class="dock"><Chips /><Main /><nav><Tab icon={Globe} name="Сайты" k="sites" n={bad} /><Tab icon={RadioTower} name="Провайдер" run={openIsp} /><Tab icon={Hammer} name="Построить" k="build" /><Tab icon={BarChart3} name="Итоги" k="stats" /><Tab icon={Menu} name="Меню" k="menu" /></nav>{slow?.sandbox === false && <ScenarioBar />}</div>
+  return <div class="dock"><Chips /><Main /><nav><Tab icon={Globe} name="Сайты" k="sites" n={bad} /><Tab icon={RadioTower} name="Провайдер" run={openIsp} /><Tab icon={Hammer} name="Построить" k="build" /><Tab icon={Smartphone} name="Смартфоны" run={openFon} /><Tab icon={Menu} name="Меню" k="menu" /></nav>{slow?.sandbox === false && <ScenarioBar />}</div>
 }
 function Tab({ icon: I, name, k, run, n = 0 }: { icon: IconT; name: string; k?: 'sites' | 'build' | 'layers' | 'stats' | 'menu'; run?: () => void; n?: number }) { return <button type="button" onClick={() => { feel('tap'); sfx('tap'); if (run) run(); else if (k) nav.open({ k }) }}><I size={24} strokeWidth={1.9} /><span>{name}</span>{n > 0 && <em aria-label={`С проблемами: ${n}`}>{n}</em>}</button> }
 import { SCENARIOS } from '../sim/scenarios'

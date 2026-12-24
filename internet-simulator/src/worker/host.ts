@@ -17,6 +17,7 @@ import { CLOSED, COMPLAIN } from '../sim/apps'
 import { hitLine, threatLine } from '../sim/sites'
 import { getMetrics, putMetrics } from './db'
 import { attach, ispApi, ispTick, ispTracks, takeActions } from './isp'
+import { attachFon, fonApi, fonTick, fonTracks, takeFon, useFon } from './fon'
 
 const world = data as unknown as WorldData
 /** Fast picture of the world, sent several times a second. Typed arrays follow the order of world.nodes and of all cable sections. */
@@ -51,7 +52,7 @@ export function snap(force = false): Snap {
   sig = now; const events = evs.concat(sim.drain()); evs = []
   return { time: s.time, mood: sim.voice?.worldMood() ?? 74, online: sim.online, demand: sim.totalDemand, offline: sim.totalOffline, offlineDev: sim.totalOfflineDev, devices: sim.devicesOnline(), serversDown: sim.serversDown, servers: w.totalServers, trust: s.trust, traffic: sim.worldTraffic(), load: sim.worldLoad(), latency: lat / Math.max(1, sim.totalDemand), nodeLoad: sim.load.cpu.slice(), nodeState, segLoad: Float32Array.from(segLoad), segDown: Uint8Array.from(segDown), users, off, latencyBy: r.latency.slice(), loadBy: Float32Array.from(C, (_, i) => Math.min(1, sim.load.countryLoad(i))), apps: Uint8Array.from(sim.sites.now(), a => a.world), scenario: s.scenario, events, slow }
 }
-export function tick(real: number) { sim.tick(real); ispTick() }
+export function tick(real: number) { sim.tick(real); ispTick(); fonTick() }
 /** How far the world is behind the clock of the device, ms. */
 export const behind = (wall: number) => wall - sim.s.time
 export const running = () => !!sim && !paused
@@ -96,7 +97,7 @@ function away(r: ReturnType<Sim['resume']>): Away {
 }
 /** Everything the interface can ask for or order. */
 export const api = {
-  ...ispApi,
+  ...ispApi, ...fonApi,
   async start(o: { slot: string; state: string | null; now: number; skew?: number; actions: NativeAction[]; name: string; scenario?: string; away?: boolean }): Promise<Away | null> {
     let st: GameState | null = null; try { st = o.state ? JSON.parse(o.state) : null } catch { st = null }
     const fresh = !st; key = o.slot; st ??= newGame((o.now % 2147483647) | 0, o.now, o.name, !o.scenario); if (fresh) st.skew = o.skew ?? 0
@@ -104,20 +105,20 @@ export const api = {
     sim = new Sim(world, st); if (m) { for (const id of sim.entityIds()) m.addId(id); sim.metrics = m } uptimeCache.at = -1; sig = ''; evs = []; saveMetricsAt = Date.now()
     sim.flow(); sim.updateNet(); let gone: Away | null = null
     if (o.scenario) sim.startScenario(o.scenario)
-    else if (sim.s.savedAt) { const r = sim.resume(o.now, takeActions(o.actions), o.skew); sim.events = []; gone = away(r) }
-    attach(sim); sim.record(); paused = false; return gone
+    else if (sim.s.savedAt) { const r = sim.resume(o.now, takeFon(takeActions(o.actions)), o.skew); sim.events = []; gone = away(r) }
+    attach(sim); attachFon(sim); sim.record(); paused = false; return gone
   },
   /** The game goes to the background: choose the future, return what has to be stored. */
   save(o: { now: number; set: NotifySettings; pause: boolean }): { state: string; plan: string } {
     const s = sim.s; if (o.pause) { paused = true }
     if (!s.sandbox) return { state: '', plan: '' }
-    const planned = sim.plan(o.now), plan = JSON.stringify(buildNotes(sim, planned, o.set, o.now, ispTracks)), state = JSON.stringify(s)
+    const planned = sim.plan(o.now), plan = JSON.stringify(buildNotes(sim, planned, o.set, o.now, (until, shift) => [...ispTracks(until, shift), ...fonTracks(until, shift)])), state = JSON.stringify(s)
     if (!o.pause) s.savedAt = 0
     if (o.pause || Date.now() - saveMetricsAt > 150000) { saveMetricsAt = Date.now(); void putMetrics(key, sim.metrics.export()) }
     return { state, plan }
   },
   /** The game is visible again, or the clock of the device has jumped: catch up with it. */
-  back(o: { now: number; skew: number; actions: NativeAction[] }): Away | null { paused = false; const long = Math.abs(o.now - sim.s.time) > 90000 || o.skew !== (sim.s.skew ?? 0) || !!sim.s.savedAt; if (!long) return null; const r = sim.resume(o.now, takeActions(o.actions), o.skew); sim.events = sim.events.filter(e => e.e === 'scenario'); return away(r) },
+  back(o: { now: number; skew: number; actions: NativeAction[] }): Away | null { paused = false; const long = Math.abs(o.now - sim.s.time) > 90000 || o.skew !== (sim.s.skew ?? 0) || !!sim.s.savedAt; if (!long) return null; const r = sim.resume(o.now, takeFon(takeActions(o.actions)), o.skew); useFon(); sim.events = sim.events.filter(e => e.e === 'scenario'); return away(r) },
   /** Moves the clock of a test build. In a release build this does nothing. */
   testClock(wall: number, mono: number) { if (TEST) { shift.wall += wall; shift.mono += mono } },
   // ---- attacks
