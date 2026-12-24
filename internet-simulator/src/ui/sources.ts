@@ -17,5 +17,11 @@ export const SOURCES: { what: string; from: string; lic: string }[] = [
   { what: 'Русские названия стран', from: 'i18n-iso-countries', lic: 'MIT' },
   { what: 'Шрифты Golos Text и Sofia Sans', from: 'Paratype, Lettersoup', lic: 'SIL OFL 1.1' },
   { what: 'Значки', from: 'Lucide', lic: 'ISC' },
+  { what: 'Дороги, вода, берега и города на карте провайдера', from: 'OpenStreetMap и Overture Maps', lic: 'ODbL, © участники OpenStreetMap' },
+  { what: 'Границы и реки на карте провайдера', from: 'Natural Earth', lic: 'общественное достояние' },
+  { what: 'Где живут люди', from: 'Kontur Population', lic: 'CC BY 4.0' },
+  { what: 'Рельеф', from: 'AWS Terrain Tiles: SRTM, GMTED и другие', lic: 'с указанием авторства' },
+  { what: 'Операторы связи, доли и цены', from: 'регуляторы, отчёты компаний, новости, 2024–2026', lic: 'открытые факты, неточное помечено как оценка' },
+  { what: 'Плоская карта', from: 'MapLibre GL JS', lic: 'BSD-3-Clause' },
   { what: 'Программные библиотеки', from: 'three.js, Preact, Capacitor', lic: 'MIT' },
 ]

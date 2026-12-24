@@ -48,7 +48,7 @@ export async function holesNow() { const l = await sim.ispHoles(...at(), M.v?.bo
 /** Finds uncovered people and orders the stations at once. */
 export async function closeHoles() {
   const m = M.v, z = m?.zoom() ?? 0, o = isp.v.land?.st && z < 8 ? {} : { box: m?.box() }; toast('Ищем места без сигнала…'); const p = await sim.ispPlan(...at(), { ...o, max: 60 }); if (!p.st.length) { toast('Рядом нет белых пятен: все живут под сигналом', 'ok'); return }
-  const n = await run(sim.ispBuild(...at(), p.st), 'build'), b = isp.v.land?.building.length ?? 0; toast(`Новых станций: ${n}. Сигнал получат ${big(p.people)} чел.${b ? ` Мачты строятся: ${b}` : ''}`, 'ok')
+  const n = await run(sim.ispBuild(...at(), p.st), 'build'), b = isp.v.land?.build ?? 0; toast(`Новых станций: ${n}. Сигнал получат ${big(p.people)} чел.${b ? ` Мачты строятся: ${b}` : ''}`, 'ok')
 }
 function Dock() {
   const world = use(live, v => v.slow?.incidents.filter(i => !i.start).length ?? 0)
@@ -63,7 +63,7 @@ function Dock() {
   return <div class="isp-dock dock">{(l.faults.length > 0 || l.crowds.length > 0 || l.building.length > 0) && <div class="chips">
     {l.faults.map(f => <button type="button" key={f.i} class={`chip ${f.start ? 'warn' : 'bad'}`} onClick={() => { feel('tap'); go('faults') }}><b>{f.nm}</b><small>{f.start ? `Чиним, осталось ${duration(Math.max(0, f.end - now))}` : 'Ждёт ремонта'}</small><span>{f.towers > 0 && `вышек ${f.towers}, `}без связи <b>{big(f.people)}</b></span>{!!f.start && <u><i style={{ transform: `scaleX(${Math.min(1, (now - f.start) / (f.end - f.start))})` }} /></u>}</button>)}
     {l.crowds.map(c => <button type="button" key={c.i} class="chip" onClick={() => { feel('tap'); root('crowd', { id: c.i }) }}><b>{c.nm}</b><small>{c.from > now ? `Начало через ${duration(c.from - now)}` : `Идёт, закончится через ${duration(c.to - now)}`}</small><span>людей <b>{big(c.n)}</b></span></button>)}
-    {l.building.length > 0 && <button type="button" class="chip" onClick={() => { feel('tap'); go('towers', { cut: 'build' }) }}><b>Строится: {l.building.length}</b><small>{l.building[0].nm}, осталось {duration(Math.max(0, l.building[0].at - now))}</small><u><i style={{ transform: `scaleX(${Math.min(1, (now - l.building[0].from) / Math.max(1, l.building[0].at - l.building[0].from))})` }} /></u></button>}</div>}
+    {l.building.length > 0 && <button type="button" class="chip" onClick={() => { feel('tap'); go('towers', { cut: 'build' }) }}><b>Строится: {l.build}</b><small>{l.building[0].nm}, осталось {duration(Math.max(0, l.building[0].at - now))}</small><u><i style={{ transform: `scaleX(${Math.min(1, (now - l.building[0].from) / Math.max(1, l.building[0].at - l.building[0].from))})` }} /></u></button>}</div>}
     <Btn icon={act.icon} tone="main" class="big" hint={act.hint} onClick={act.run} sound={false}>{act.nm}</Btn>
     <nav><Tab icon={Globe} name="Весь мир" on={closeIsp} n={world} /><Tab icon={ChartSpline} name="Сводка" on={() => go('sum')} /><Tab icon={TagIcon} name="Тарифы" on={() => go('tariffs')} /><Tab icon={UsersRound} name="Клиенты" on={() => go('clients')} n={l.stars < 3 ? 1 : 0} /><Tab icon={LayoutGrid} name="Ещё" on={() => go('more')} n={l.faults.length} /></nav></div>
 }

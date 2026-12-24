@@ -10,7 +10,8 @@ import type { Track } from '../sim/notify'
 import type { Sim } from '../sim/sim'
 import type { NativeAction } from '../sim/types'
 
-const base = new URL(/* @vite-ignore */ (self as unknown as Worker & { location: Location }).location?.pathname?.includes('/assets/') ? '../map/' : '/map/', (self as unknown as { location: Location }).location?.href ?? 'http://localhost/').href
+/** The map lies next to the page; in a build this file is in the folder `assets`. */
+const here = (globalThis as { location?: Location }).location, base = here ? new URL(here.pathname.includes('/assets/') ? '../map/' : '/map/', here.href).href : ''
 const loader: Loader = async p => { try { const r = await fetch(base + p); if (!r.ok || (r.headers.get('content-type') ?? '').includes('html')) return null; return new Uint8Array(await r.arrayBuffer()) } catch { return null } }
 type Town = [name: string, lat: number, lon: number, people: number, region: number, town: 0 | 1]
 let sim: Sim, isp: Isp, geo = new Geo(loader), towns: Promise<Town[]> | null = null, acts: NativeAction[] = [], loaded = false, tickAt = 0
