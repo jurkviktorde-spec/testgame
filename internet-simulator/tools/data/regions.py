@@ -49,7 +49,7 @@ for by in range(16):
         q = np.frombuffer(gzip.decompress(open(f, 'rb').read()), np.uint8).reshape(2048, 2048).astype(np.float32)
         p = (2 ** (q / 6) - 1).reshape(1024, 2, 1024, 2).sum((1, 3))
         if (g == 0).any() and (g > 0).any():   # coast: people outside of the rough outline belong to the nearest region
-            d, (iy, ix) = ndimage.distance_transform_edt(g == 0, return_indices=True); g = np.where(d < 30, g[iy, ix], 0)
+            d, (iy, ix) = ndimage.distance_transform_edt(g == 0, return_indices=True); pp = np.zeros(g.shape, bool); pp[by * 1024 - ay:, bx * 1024 - ax:][:1024, :1024] = p > 0; g = np.where((d < 30) & (pp | (d < 1.5)), g[iy, ix], 0)
         g = g[by * 1024 - ay:, bx * 1024 - ax:][:1024, :1024].astype(np.uint16)
         lost += p[g == 0].sum()
         pop += np.bincount(g.ravel(), p.ravel(), len(regs)); yy, xx = np.mgrid[0:1024, 0:1024]
@@ -101,5 +101,11 @@ for t in C:
     k = (t[0], round(t[1], 1), round(t[2], 1))
     if k in grid: continue
     grid.add(k); res.append(t)
+km = (40075.017 / N / np.cosh(np.pi * (1 - 2 * (np.arange(N) + .5) / N))) ** 2; ar = np.zeros(len(regs))
+for y in range(0, N, 1024): ar += np.bincount(G[y:y + 1024].ravel(), np.repeat(km[y:y + 1024], N), len(regs))
+A = {}
+for i, r in enumerate(regs):
+    if i: A[r[0]] = A.get(r[0], 0) + ar[i]
+json.dump({k: round(v) for k, v in A.items() if v}, open(f'{out}/areas.json', 'w'), separators=(',', ':')); print({k: round(A[k]) for k in ('DE', 'RU', 'US', 'FR', 'LU')})
 print('towns', len(res), res[:12])
 json.dump(res, open(f'{out}/cities.json', 'w'), ensure_ascii=False, separators=(',', ':'))

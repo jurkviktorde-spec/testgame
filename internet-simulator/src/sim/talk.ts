@@ -100,6 +100,8 @@ export class Voice {
 
   // ------------------------------------------------------------------ people
   private soon(ms: number) { this.t.next = Math.min(this.t.next, this.sim.s.time + ms) }
+  /** A message about something that lives outside of the incidents, for example the player's own provider. */
+  say(c: number, x: string, tone: Tone) { if (c >= 0) this.post(c, x, tone, '') }
   private post(c: number, x: string, tone: Tone, topic: string, t = this.sim.s.time, size = 1) {
     const q = this.t, re: Post['re'] = [], n = tone === 'own' ? 0 : Math.floor(this.r() ** 1.6 * 3.6), pool = T.RE[tone as keyof typeof T.RE], m = topic ? this.matter(topic) : null, v: Slots = m ? this.slots(m, c) : {}
     this.note(x); for (let k = 0; k < n && pool; k++) { const y = this.pick(pool, v); if (!y) break; this.note(y); re.push({ who: T.nick(this.r()), t: Math.round(t + (0.6 + this.r() * 14) * (k + 1) * MIN), x: y }) }

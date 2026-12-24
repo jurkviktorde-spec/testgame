@@ -77,7 +77,7 @@ export class Sim {
   // ------------------------------------------------------------------ helpers
   private base = new Map<string, NodeState>()
   private rand() { return nextRand(this.s) }
-  private emit(e: SimEvent) { if (this.events.length < 400) this.events.push(e) }
+  emit(e: SimEvent) { if (this.events.length < 400) this.events.push(e) }
   drain() { const e = this.events; this.events = []; return e }
   ns(id: string): NodeState {
     let b = this.base.get(id)
