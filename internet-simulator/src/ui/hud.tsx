@@ -1,4 +1,4 @@
-import { Bell, Clock3, Globe, Hammer, Layers, Menu, MessageCircle, Newspaper, Power, Route, Search, ShieldAlert, Star, TrendingUp, Undo2, Wrench, Zap, BarChart3, X, ShieldCheck, TriangleAlert } from 'lucide-preact'
+import { Bell, Clock3, Globe, Hammer, Layers, Menu, MessageCircle, Newspaper, Power, RadioTower, Route, Search, ShieldAlert, Star, TrendingUp, Undo2, Wrench, Zap, BarChart3, X, ShieldCheck, TriangleAlert } from 'lucide-preact'
 import { feel, live, nav, prefs, sfx, sim, toast, ui } from '../app/client'
 import { G } from '../app/globe-ref'
 import { use } from '../app/store'
@@ -9,6 +9,7 @@ import { roughly } from '../sim/notify'
 import { forecast, lossAt } from '../sim/repair'
 import type { AttackKind, Incident, Preset } from '../sim/types'
 import { Btn, gameNow, IconBtn, loadTone, nameOf, Num, useTick, type IconT } from './kit'
+import { openIsp } from './isp/state'
 import { clock, clockSec, dayText } from './words'
 
 export const tbps = (v: number) => (v < 1 ? `${int(v * 1000)}\u00a0Гбит/с` : `${v < 10 ? v.toFixed(1).replace('.', ',') : int(v)}\u00a0Тбит/с`)
@@ -67,16 +68,16 @@ export function Main() { use(live, v => v.s); const a = mainAction(); return <Bt
 
 export function Dock() {
   const bad = use(live, v => v.s?.apps.reduce((a, x) => a + (x ? 1 : 0), 0) ?? 0), slow = use(live, v => v.slow), placing = use(ui, u => u.placing), picking = use(ui, u => u.picking); if (placing || picking) return null
-  return <div class="dock"><Chips /><Main /><nav><Tab icon={Globe} name="Сайты" k="sites" n={bad} /><Tab icon={Hammer} name="Построить" k="build" /><Tab icon={Layers} name="Слои" k="layers" /><Tab icon={BarChart3} name="Итоги" k="stats" /><Tab icon={Menu} name="Меню" k="menu" /></nav>{slow?.sandbox === false && <ScenarioBar />}</div>
+  return <div class="dock"><Chips /><Main /><nav><Tab icon={Globe} name="Сайты" k="sites" n={bad} /><Tab icon={RadioTower} name="Провайдер" run={openIsp} /><Tab icon={Hammer} name="Построить" k="build" /><Tab icon={BarChart3} name="Итоги" k="stats" /><Tab icon={Menu} name="Меню" k="menu" /></nav>{slow?.sandbox === false && <ScenarioBar />}</div>
 }
-function Tab({ icon: I, name, k, n = 0 }: { icon: IconT; name: string; k: 'sites' | 'build' | 'layers' | 'stats' | 'menu'; n?: number }) { return <button type="button" onClick={() => { feel('tap'); sfx('tap'); nav.open({ k }) }}><I size={24} strokeWidth={1.9} /><span>{name}</span>{n > 0 && <em aria-label={`С проблемами: ${n}`}>{n}</em>}</button> }
+function Tab({ icon: I, name, k, run, n = 0 }: { icon: IconT; name: string; k?: 'sites' | 'build' | 'layers' | 'stats' | 'menu'; run?: () => void; n?: number }) { return <button type="button" onClick={() => { feel('tap'); sfx('tap'); if (run) run(); else if (k) nav.open({ k }) }}><I size={24} strokeWidth={1.9} /><span>{name}</span>{n > 0 && <em aria-label={`С проблемами: ${n}`}>{n}</em>}</button> }
 import { SCENARIOS } from '../sim/scenarios'
 import { leaveScenario } from '../app/client'
 function ScenarioBar() {
   const r = use(live, v => v.s?.scenario ?? null); if (!r) return null; const d = SCENARIOS.find(x => x.id === r.id)!
   return <div class="scen"><div class="grow"><b>{d.goal}</b><u><i style={{ transform: `scaleX(${r.goal})` }} /></u><small>Осталось {duration(Math.max(0, r.left))}</small></div><IconBtn icon={X} label="Выйти из сценария" onClick={() => void leaveScenario()} /></div>
 }
-export function SideTools() { const n = use(live, v => (v.slow?.canUndo ? 1 : 0)); return <div class="side"><IconBtn icon={Search} label="Поиск" onClick={() => nav.open({ k: 'search' })} class="glass" />{n ? <IconBtn icon={Undo2} label="Отменить последнее переключение" onClick={() => { void sim.undo(); toast('Последнее переключение отменено', 'ok') }} class="glass" /> : null}</div> }
+export function SideTools() { const n = use(live, v => (v.slow?.canUndo ? 1 : 0)); return <div class="side"><IconBtn icon={Search} label="Поиск" onClick={() => nav.open({ k: 'search' })} class="glass" /><IconBtn icon={Layers} label="Слои" onClick={() => nav.open({ k: 'layers' })} class="glass" />{n ? <IconBtn icon={Undo2} label="Отменить последнее переключение" onClick={() => { void sim.undo(); toast('Последнее переключение отменено', 'ok') }} class="glass" /> : null}</div> }
 
 /** Urgent news on the main screen. It can be switched off in the settings. */
 export function Ticker() {

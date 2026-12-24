@@ -1,0 +1,36 @@
+import { AlarmClock, AntennaIcon, ChartSpline, Coins, Globe2, History, House, LayoutGrid, MapPinPlus, Network, RadioTower, Scale, ScrollText, Settings2, TriangleAlert, Wrench, Zap } from 'lucide-preact'
+import { sim, toast } from '../../app/client'
+import { big, duration, pct } from '../../sim/format'
+import { Btn, Empty, Fact, gameNow, Head, Meter, Row, Section, Toggle, useAsk, useTick, type IconT } from '../kit'
+import { whenText } from '../words'
+import { cash, gbit, mbit, people, share, Step } from './kit'
+import { at, go, isp, type Page, root, run, useLand } from './state'
+import { draw } from './view'
+
+export function More() {
+  const l = useLand(); if (!l) return null; const I: [IconT, string, Page, number?][] = [[TriangleAlert, 'Аварии', 'faults', l.faults.length], ...(l.b.mob ? [[RadioTower, 'Вышки', 'towers', l.now.hot], [MapPinPlus, 'Белые пятна', 'holes'], [AntennaIcon, 'Частоты', 'licences']] as [IconT, string, Page, number?][] : []), ...(l.b.home ? [[House, 'Дома', 'home']] as [IconT, string, Page][] : []), [Network, 'Каналы и роуминг', 'net'], [Globe2, 'Сайты', 'web'], [Scale, 'Рынок', 'market'], [Coins, 'Деньги', 'money'], [ChartSpline, 'Срезы', 'cuts'], [History, 'События', 'events'], [Settings2, 'Компании', 'setup']]
+  return <><Head icon={LayoutGrid} title="Мой провайдер" sub={`${l.b.nm}, ${l.name}`} /><div class="body"><div class="menu">{I.map(([Ic, n, p, c]) => <button type="button" key={p} onClick={() => go(p)}><Ic size={27} strokeWidth={1.8} /><span>{n}</span>{!!c && <em>{c}</em>}</button>)}</div></div></>
+}
+export function Net() {
+  const l = useLand(); if (!l) return null; const s = l.set, set = (p: Parameters<typeof sim.ispSet>[2]) => void run(sim.ispSet(...at(), p), 'on'), use = l.now.need / Math.max(0.01, s.trunk)
+  return <><Head icon={Network} title="Каналы и роуминг" sub="Как ваша сеть соединена с миром" /><div class="body"><Section title="Канал в интернет" end={`сейчас нужно ${gbit(l.now.need)}`}><Meter name="Занят" v={use} />{use > 0.9 && <p class="note warn">Канал почти полон: у всех падает скорость.</p>}<Step name="Ширина канала" hint={s.auto ? 'Игра расширяет его сама' : 'Расширяйте заранее'} v={s.trunk} min={10} step={s.trunk >= 1000 ? 500 : s.trunk >= 100 ? 50 : 10} f={gbit} set={v => set({ trunk: v, auto: false })} /><Toggle on={s.auto} set={v => set({ auto: v })} hint="Канал, операторы и мастера растут вместе с сетью">Расширять автоматически</Toggle></Section>
+    <Toggle on={s.ix} set={v => set({ ix: v })} hint="Прямая связь с другими сетями: меньше задержка, дешевле канал">Точка обмена трафиком</Toggle><Toggle on={s.cache} set={v => set({ cache: v })} hint="Популярное видео лежит рядом: канал занят почти вдвое меньше">Видео-кэш</Toggle>
+    {l.b.mob && <><Toggle on={s.roamIn} set={v => set({ roamIn: v })} hint="Где нет ваших вышек, телефон ловит сеть соседа. Это платно">Роуминг внутри страны</Toggle><Toggle on={s.roamOut} set={v => set({ roamOut: v })} hint="Абоненты остаются на связи в других странах">Роуминг за границей</Toggle></>}
+    <div class="facts two"><Fact name="Задержка" v={`${Math.round(l.now.ping)} мс`} /><Fact name="Трафик" v={gbit(l.now.traffic)} /></div><p class="note">Кабели и центры данных общие со всем миром игры. Если рвётся кабель у этой страны или не работает DNS, интернет пропадает и у ваших абонентов.</p></div></>
+}
+export function HomeNet() {
+  const l = useLand(), z = useAsk(() => sim.ispZones(...at()), [l?.ver ?? 0]); useTick(1000); if (!l) return null; const now = gameNow()
+  return <><Head icon={House} title="Домашний интернет" sub={`Подключено домов: ${people(l.now.home)}`} /><div class="body"><Btn tone="main" icon={House} hint="Обведите дома пальцем на карте" onClick={() => draw('home')}>Подключить район</Btn><div class="facts three"><Fact name="Можно подключить" v={big(l.now.passed)} note="домов рядом с кабелем" /><Fact name="Из них у вас" v={l.now.passed ? share(l.now.home / l.now.passed) : '—'} /><Fact name="Ждут мастера" v={big(l.orders)} /></div>
+    {z?.map(q => <Row key={q.i} icon={House} tone={q.dn ? 'bad' : ''} title={q.nm} sub={q.at > now ? `Прокладываем, осталось ${duration(q.at - now)}` : q.dn ? 'Кабель перебит' : `${q.name}, до ${mbit(q.speed)}, узел занят на ${pct(q.use)}`} end={`${people(q.subs)} из ${big(q.homes)}`} onClick={() => root('zone', { id: q.i })} />)}{z && !z.length && <Empty icon={House}>Районов пока нет.</Empty>}</div></>
+}
+export function Faults() {
+  const l = useLand(); useTick(1000); if (!l) return null; const now = gameNow(), wait = l.faults.filter(f => !f.start)
+  return <><Head icon={TriangleAlert} title="Аварии" sub={l.faults.length ? `Идёт сейчас: ${l.faults.length}` : 'Всё работает'} tone={l.faults.length ? 'bad' : ''} /><div class="body">{wait.length > 1 && <Btn tone="main" icon={Wrench} onClick={() => void run(sim.ispFix(), 'fix')}>Починить всё ({wait.length})</Btn>}
+    {l.faults.map(f => { let t = f.start; return <div class="slot" key={f.i}><b>{f.nm}</b><small>{f.why}</small><div class="facts three">{f.towers > 0 && <Fact name="Вышек" v={big(f.towers)} />}<Fact name="Устройств" v={big(f.devices)} /><Fact name="Людей" v={big(f.people)} /></div>{f.start ? <ol class="stages">{f.stages.map(s => { const a = t; t += s.ms; const st = now >= t ? 'done' : now >= a ? 'now' : ''; return <li class={st} key={s.n}><i class="dot" />{s.n}<small>{st === 'done' ? 'готово' : st === 'now' ? `ещё ${duration(t - now)}` : duration(s.ms)}</small></li> })}</ol> : <><Btn tone="main" icon={Wrench} onClick={() => void run(sim.ispFix(f.i), 'fix')}>Починить</Btn><p class="note">Дежурная бригада выедет сама через {duration(Math.max(0, f.at + f.duty - now))}</p></>}{f.towers > 0 && <p class="note">Пока чинят, соседние вышки частично закрывают дыру.</p>}</div> })}
+    {!l.faults.length && <Empty icon={AlarmClock}>Аварий нет. Они случаются сами: чем больше сеть, тем чаще.</Empty>}<Btn icon={Zap} hint="Чтобы увидеть, как сеть справится" onClick={() => void run(sim.ispBreak(...at()), 'alarm').then(n => toast(n ? `Учебная авария: ${n}` : 'Ломать пока нечего', 'info'))}>Устроить аварию</Btn>
+    {l.past.length > 0 && <Section title="Уже починили">{l.past.map(p => <p class="ev" key={p.at + p.nm}><time>{whenText(p.at, l.t)}</time>{p.nm}: {duration(p.end - p.at)}, людей {big(p.people)}</p>)}</Section>}</div></>
+}
+export function Licences() {
+  const l = useLand(), d = useAsk(() => sim.ispMarket(isp.v.cc), [isp.v.cc]); if (!l || !d) return <Head icon={ScrollText} title="Частоты" />
+  return <><Head icon={ScrollText} title="Частоты" sub={d.rule.way} /><div class="body"><p class="lead">Частота это дорога для сигнала. Низкие бьют далеко и проходят сквозь стены, высокие намного быстрее, но рядом с вышкой.</p>{d.bands.map(b => <Row key={b.f} icon={AntennaIcon} title={`${b.f} МГц`} sub={b.f < 1000 ? 'Далеко и внутрь зданий' : b.f < 2200 ? 'И даль, и скорость' : b.f < 3000 ? 'Быстро, но близко' : 'Самый быстрый 5G'} end={l.lic.includes(b.f) ? <span class="ok">ваша</span> : cash(b.price, l)} />)}<p class="note">{d.rule.note}. Право действует {d.rule.years} лет. Лицензия покупается сама, когда вы включаете частоту на первой вышке. Цены являются оценкой.</p><p class="note">В этой стране работают: {d.techs.map(t => `${t}G`).join(', ')}.</p></div></>
+}

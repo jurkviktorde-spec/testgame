@@ -55,10 +55,10 @@ function style(): StyleSpecification {
 }
 /** The flat map of the provider. It is never tilted or turned. */
 export class FlatMap {
-  map!: MLMap; ready: Promise<void>; onHit: (h: Hit) => void = () => {}; private key = ''; private stKey = ''; private lib!: typeof import('maplibre-gl'); private gone = false; private townsOf = ''; frames = 0
+  map!: MLMap; ready: Promise<void>; onHit: (h: Hit) => void = () => {}; private key = ''; private stKey = ''; private gone = false; private townsOf = ''; frames = 0; private padded = ''; private flying = 0
   constructor(box: HTMLElement) {
     this.ready = library().then(m => new Promise<void>(ok => {
-      this.lib = m; if (this.gone) return ok(); const map = (this.map = new m.Map({ container: box, style: style(), center: [12, 48], zoom: 4, minZoom: 1.6, maxZoom: 14.5, maxPitch: 0, pitchWithRotate: false, dragRotate: false, attributionControl: false, fadeDuration: 150, renderWorldCopies: true, localIdeographFontFamily: '"Golos Text Variable",sans-serif', canvasContextAttributes: { antialias: false, powerPreference: 'low-power' } }))
+      if (this.gone) return ok(); const map = (this.map = new m.Map({ container: box, style: style(), center: [12, 48], zoom: 4, minZoom: 1.6, maxZoom: 14.5, maxPitch: 0, pitchWithRotate: false, dragRotate: false, attributionControl: false, fadeDuration: 150, renderWorldCopies: true, localIdeographFontFamily: '"Golos Text Variable",sans-serif', canvasContextAttributes: { antialias: false, powerPreference: 'low-power' } }))
       map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation(); map.on('render', () => this.frames++); map.on('error', e => console.warn('map', e.error?.message ?? e)); map.on('click', e => this.tap(e.point.x, e.point.y, e.lngLat.lat, e.lngLat.lng)); map.once('load', () => ok()); map.on('moveend', () => void this.labels())
     }))
   }
@@ -99,10 +99,10 @@ export class FlatMap {
   centre() { const c = this.map.getCenter(); return { lat: c.lat, lon: c.lng } }
   zoom() { return this.map.getZoom() }
   toGeo(x: number, y: number) { const p = this.map.unproject([x, y]); return [p.lat, p.lng] }
-  pad(p: { top: number; bottom: number; left: number; right: number }) { void this.ready.then(() => { if (!this.gone) this.map.easeTo({ padding: p, duration: 250 }) }) }
-  fly(lat: number, lon: number, zoom = 11) { void this.ready.then(() => { if (!this.gone) this.map.flyTo({ center: [lon, lat], zoom: Math.max(zoom, Math.min(13, this.map.getZoom())), duration: 900, essential: true }) }) }
+  pad(p: { top: number; bottom: number; left: number; right: number }) { const k = Object.values(p).join(); if (k === this.padded) return; this.padded = k; if (performance.now() < this.flying) { setTimeout(() => { this.padded = ''; this.pad(p) }, this.flying - performance.now() + 60); return } void this.ready.then(() => { if (!this.gone) this.map.easeTo({ padding: p, duration: 250 }) }) }
+  fly(lat: number, lon: number, zoom = 11) { this.flying = performance.now() + 1000; void this.ready.then(() => { if (!this.gone) this.map.flyTo({ center: [lon, lat], zoom: Math.max(zoom, Math.min(13, this.map.getZoom())), duration: 900, essential: true }) }) }
   /** Moves to the whole network of the player. */
-  async home(jump = false) { await this.ready; const { b, cc } = isp.v; if (!b || this.gone) return; const q = await sim.ispBounds(b, cc); if (this.gone) return; if (!q.box) { this.map.easeTo({ center: [q.lon, q.lat], zoom: 5, duration: jump ? 0 : 700 }); return } const [s, w, n, e] = q.box; this.map.fitBounds([[w - 0.03, s - 0.02], [e + 0.03, n + 0.02]], { maxZoom: 11.5, duration: jump ? 0 : 800, padding: 40 }) }
+  async home(jump = false) { await this.ready; const { b, cc } = isp.v; if (!b || this.gone) return; const q = await sim.ispBounds(b, cc); if (this.gone) return; this.flying = performance.now() + (jump ? 0 : 900); if (!q.box) { this.map.easeTo({ center: [q.lon, q.lat], zoom: 5, duration: jump ? 0 : 700 }); return } const [s, w, n, e] = q.box; this.map.fitBounds([[w - 0.03, s - 0.02], [e + 0.03, n + 0.02]], { maxZoom: 11.5, duration: jump ? 0 : 800, padding: 40 }) }
   resize() { if (this.map) this.map.resize() }
   stop() { this.gone = true; void this.ready.then(() => this.map?.remove()) }
 }

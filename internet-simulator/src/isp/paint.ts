@@ -2,18 +2,13 @@ import { hash01 } from '../sim/rng'
 import { REGIONS } from './engine'
 import { cellKm, type Geo, GN } from './geo'
 import { type Chunk, clutter, Cover, IN_OK, indoor, OUT_OK, type Spot, spot } from './radio'
+import { type RGBA, SHADES } from './shades'
 import type { Rival, Station, Tech } from './types'
 
 export type Layer = 'sig' | 'g2' | 'g3' | 'g4' | 'g5' | 'speed' | 'load' | 'holes' | 'compl' | 'rival' | 'people'
 export interface Paint { geo: Geo; cover: Cover; st: Map<number, Station>; load: Map<number, number>; t: number; cc: string; rival?: Rival }
-type RGBA = [number, number, number, number]
 const NO: RGBA = [0, 0, 0, 0]
 export const SIZE = 128
-/** Colours of the legend, the same ones are used on the screen. */
-export const SHADES = {
-  sig: [[87, 211, 195, 175], [60, 160, 175, 150], [58, 105, 140, 120], [70, 84, 105, 95]], g: [[79, 134, 232, 175], [79, 134, 232, 105], [79, 134, 232, 50]],
-  speed: [[214, 238, 255, 190], [120, 186, 250, 180], [62, 126, 220, 165], [40, 80, 160, 150], [44, 56, 100, 130]], load: [[47, 165, 151, 130], [255, 179, 71, 165], [255, 92, 82, 185]], holes: [[255, 92, 82, 205], [255, 179, 71, 165]], rival: [[161, 140, 255, 150], [161, 140, 255, 80]], people: [161, 140, 255],
-} satisfies Record<string, unknown> as { sig: RGBA[]; g: RGBA[]; speed: RGBA[]; load: RGBA[]; holes: RGBA[]; rival: RGBA[]; people: [number, number, number] }
 export const SPEEDS = [150, 60, 20, 5, 0]
 /** People per km2 that a company with this coverage still serves. An estimate: networks grow from towns to the countryside. */
 const least = (cov: number) => 1.5 * 10 ** (Math.pow(1 - Math.min(0.999, cov), 0.62) * 5.2)
@@ -28,9 +23,9 @@ export function paint(P: Paint, layer: Layer, z: number, x: number, y: number): 
   const put = (i: number, c: RGBA) => { if (!c[3]) return; any = true; out[i * 4] = c[0]; out[i * 4 + 1] = c[1]; out[i * 4 + 2] = c[2]; out[i * 4 + 3] = c[3] }
   if (k < 0.6 && layer !== 'people' && layer !== 'rival') {
     // near the ground every point is calculated from the stations themselves
-    const S = SIZE / 2, q = k * 2, list = new Set<Station>(); for (const dx of [0, S * q - 0.01]) for (const dy of [0, S * q - 0.01]) for (const s of P.cover.near(x0 + dx, y0 + dy) ?? []) list.add(s); const l = [...list]
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const fx = x0 + (i + 0.5) * q, fy = y0 + (j + 0.5) * q, s = l.length ? spot(P.geo, l, fx, fy, P.t) : null, ppl = P.geo.density(fx, fy), c = colour(P, layer, s, ppl, fx, fy); if (c[3]) for (const a of [0, 1]) for (const b of [0, 1]) put((j * 2 + a) * SIZE + i * 2 + b, c) }
-    return any ? out : null
+    const S = SIZE / 2, q = k * 2, small = new Uint8ClampedArray(S * S * 4), list = new Set<Station>(); for (const dx of [0, S * q - 0.01]) for (const dy of [0, S * q - 0.01]) for (const s of P.cover.near(x0 + dx, y0 + dy) ?? []) list.add(s); const l = [...list]
+    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const fx = x0 + (i + 0.5) * q, fy = y0 + (j + 0.5) * q, s = l.length ? spot(P.geo, l, fx, fy, P.t) : null, ppl = P.geo.density(fx, fy), c = colour(P, layer, s, ppl, fx, fy); if (c[3]) { any = true; small.set(c, (j * S + i) * 4) } }
+    return any ? small : null
   }
   const n = Math.max(1, Math.min(4, Math.round(k)))
   for (let j = 0; j < SIZE; j++) { const km = cellKm(y0 + (j + 0.5) * k); for (let i = 0; i < SIZE; i++) {
