@@ -9,7 +9,7 @@ import { useAsk, type IconT } from '../kit'
 import { clock, dayText } from '../words'
 import { openCause, run } from './state'
 
-export const SIGNS: IconT[] = [Cat, Coffee, Coins, Lock, Bird, Wallet, Ghost, Bug, Skull, Flame, Zap, Snowflake, Crown]
+export const SIGNS: IconT[] = [Cat, Coffee, Lock, Bird, Wallet, Ghost, Bug, Skull, Flame, Zap, Snowflake, Crown]
 export const COLOURS = ['#D55181', '#ff7a45', '#ffb347', '#8fce5a', '#57d3c3', '#4F86E8', '#a18cff', '#e8f1f2']
 export const ACT_ICON: Record<Act, IconT> = { prank: Cat, ads: Megaphone, spy: EyeOff, steal: KeyRound, bank: Banknote, mine: Pickaxe, army: Swords, jam: Waves, lock: LockKeyhole, wipe: Trash2, off: PowerOff }
 export const DEV_ICON: IconT[] = [Smartphone, Laptop, Server, Router, Monitor]
