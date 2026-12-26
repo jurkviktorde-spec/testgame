@@ -1,4 +1,4 @@
-import { Activity, Anchor, Award, Bell, BellRing, BookOpen, Bot, Building2, Cable, Calendar, Cat, Check, Clapperboard, CloudLightning, Clock3, Droplets, Eye, Globe2, Hammer, Heart, HeartHandshake, Info, Map as MapI, Moon, Palmtree, Play, Plus, Power, Puzzle, RotateCcw, Satellite, Save, Settings as Cog, Shield, Smile, Snowflake, Sparkles, Star, Thermometer, Trash2, Trophy, Waves, Wrench, Zap } from 'lucide-preact'
+import { Activity, Anchor, Award, Bell, BellRing, BookOpen, Bot, Building2, Cable, Calendar, Cat, Check, Clapperboard, CloudLightning, Clock3, Droplets, Eye, Globe2, Hammer, Heart, HeartHandshake, Info, Map as MapI, Moon, Palmtree, Play, Plus, Power, Puzzle, RotateCcw, Satellite, Save, Settings as Cog, Shield, Smile, Snowflake, Sparkles, Star, Thermometer, Trash2, Trophy, Waves, Wrench, Zap, Bug, Skull, Ghost, Coins } from 'lucide-preact'
 import { useEffect, useState } from 'preact/hooks'
 import { bridge } from '../native/bridge'
 import { deleteSlot, feel, leaveScenario, live, nav, playScenario, prefs, prog, save, setPrefs, sfx, sim, slots, switchSlot, toast, ui, worldData } from '../app/client'
@@ -13,7 +13,7 @@ import { Stars } from './incident'
 import { SOURCES } from './sources'
 import { ATK_HINT, dateText, FREQ_HINT, FREQ_NAME, whenText } from './words'
 
-const ICON: Record<string, IconT> = { anchor: Anchor, waves: Waves, thermometer: Thermometer, activity: Activity, book: BookOpen, puzzle: Puzzle, cat: Cat, bot: Bot, palmtree: Palmtree, cable: Cable, zap: Zap, trophy: Trophy, droplets: Droplets, 'cloud-lightning': CloudLightning, wrench: Wrench, hammer: Hammer, globe: Globe2, star: Star, sparkles: Sparkles, heart: Heart, hearts: HeartHandshake, shield: Shield, moon: Moon, calendar: Calendar, clock: Clock3, smile: Smile, building: Building2, map: MapI, snowflake: Snowflake, satellite: Satellite, bell: Bell, power: Power }
+const ICON: Record<string, IconT> = { bug: Bug, skull: Skull, ghost: Ghost, coins: Coins, anchor: Anchor, waves: Waves, thermometer: Thermometer, activity: Activity, book: BookOpen, puzzle: Puzzle, cat: Cat, bot: Bot, palmtree: Palmtree, cable: Cable, zap: Zap, trophy: Trophy, droplets: Droplets, 'cloud-lightning': CloudLightning, wrench: Wrench, hammer: Hammer, globe: Globe2, star: Star, sparkles: Sparkles, heart: Heart, hearts: HeartHandshake, shield: Shield, moon: Moon, calendar: Calendar, clock: Clock3, smile: Smile, building: Building2, map: MapI, snowflake: Snowflake, satellite: Satellite, bell: Bell, power: Power }
 export const achIcon = (id: string) => ICON[ACHIEVEMENTS.find(a => a.id === id)?.icon ?? 'star'] ?? Star
 export function Scenarios() {
   const best = use(prog, p => p.scen), now = use(live, v => v.s?.scenario?.id ?? ''), LV = ['', 'легко', 'средне', 'сложно']

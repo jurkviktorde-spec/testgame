@@ -15,8 +15,6 @@ const C = LAND.length, S = SECS.length, GAP: Record<Frequency, number> = { off: 
 export const MAX = 6
 export const newLab = (seed: number, t: number): LabState => ({ v: 1, t, rng: seed | 0, n: 1, list: [], past: [], ops: [], heat: 0, nextN: t + 40 * HOUR, dry: {}, bill: [], tot: Array(S).fill(0), usd: 0, since: t, h: newHist(), ach: [] })
 const usd = (v: number) => `${big(v)} $`, cap = (s: string) => s[0].toUpperCase() + s.slice(1), where = (c: number) => { const p = inCountry(LAND[c].cc, LAND[c].name); return p.startsWith('(') ? `в стране ${LAND[c].name}` : p }
-/** Kinds that make sense against a service, and which services can be chosen at all. Hospitals and emergency calls are left alone on purpose. */
-export const OPK: AttackKind[] = ['ddos', 'ransom', 'wiper', 'insider', 'phish'], OPS = SECS.filter(s => s !== 'hosp' && s !== 'sos')
 
 export class Lab {
   life: Life; lost = new Float64Array(C); sick = new Float64Array(C); direct = 0 /* $ an hour that viruses cost by themselves */; private lifeAt = 0; private talkAt = 0; private secSaid = new Map<string, number>()

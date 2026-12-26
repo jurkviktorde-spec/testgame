@@ -4,7 +4,7 @@ import { course, trackOf } from '../src/sim/notify'
 import type { AttackKind, Defence, Guard, Incident } from '../src/sim/types'
 import { H, M, play, sim, T0, until } from './helpers'
 
-const TARGET: Record<AttackKind, string> = { ddos: 'ix:ix:de-cix-frankfurt', ransom: 'cloud:aws:eu-central-1', hack: 'cloud:aws:us-west-2', theft: 'cloud:azure:westeurope', hijack: 'cloud:aws:sa-east-1', spoof: 'dns:l:home', phish: 'cloud:aws:eu-west-1', botnet: 'cloud:aws:ca-central-1', supply: 'cloud:aws:ap-south-1' }
+const TARGET: Record<AttackKind, string> = { ddos: 'ix:ix:de-cix-frankfurt', ransom: 'cloud:aws:eu-central-1', hack: 'cloud:aws:us-west-2', theft: 'cloud:azure:westeurope', hijack: 'cloud:aws:sa-east-1', spoof: 'dns:l:home', phish: 'cloud:aws:eu-west-1', botnet: 'cloud:aws:ca-central-1', supply: 'cloud:aws:ap-south-1', wiper: 'cloud:aws:ap-northeast-1', brute: 'cloud:aws:us-east-2', insider: 'cloud:azure:northeurope' }
 const calm = (seed = 3) => { const s = sim(seed); s.setFreq('off'); s.setAtkFreq('off'); return s }
 const start = (k: AttackKind, seed = 3, guards: Guard[] = []) => { const s = calm(seed), id = s.victim(TARGET[k])!; for (const g of guards) (s.s.nodes[id] ??= s.ns(id)).def = { ...s.ns(id).def, [g]: true } as never; const i = s.trigger(k, id)!; return { s, i } }
 const adv = (s: ReturnType<typeof sim>, to: number) => { while (s.s.time < to) s.tick(Math.min(30 * M, to - s.s.time)) }

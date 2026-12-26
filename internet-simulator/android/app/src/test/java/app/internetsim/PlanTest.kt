@@ -18,8 +18,11 @@ class PlanTest {
     private fun plan(tracks: List<String>, notes: List<Pair<Long, List<Int>>>, set: String = "{\"on\":true,\"maxPerDay\":5,\"quiet\":true,\"quietFrom\":1320,\"quietTo\":480}", hold: String = "", saved: Long = 0) = Plan(JSONObject("""{"planId":"x","savedAt":$saved,"hold":[$hold],"set":$set,"tracks":[${tracks.joinToString(",")}],"notes":[${notes.withIndex().joinToString(",") { (i, n) -> """{"id":${1000 + i},"at":${n.first},"tracks":${n.second}}""" }}]}"""), zone)
     private fun shown() = Shown(JSONObject())
 
-    @Test fun countsTowersOfProvider() { val t = Plan(JSONObject("""{"planId":"x","savedAt":0,"hold":[],"set":{},"notes":[],"tracks":[${track("isp5", 0, 1500).replace("\"servers\":1240", "\"servers\":0,\"towers\":12")}]}"""), zone).tracks[0]; assertEquals("Вышек: 12 · Устройств: 3\u00a0000 · Людей: 1\u00a0500", Fmt.counts(listOf(t))) }
-    @Test fun countsPhonesOfMaker() { val t = Plan(JSONObject("""{"planId":"x","savedAt":0,"hold":[],"set":{},"notes":[],"tracks":[${track("fonb1", 0, 1500).replace("\"servers\":1240", "\"servers\":0,\"phones\":1")}]}"""), zone).tracks[0]; assertEquals("Телефонов: 3\u00a0000 · Людей: 1\u00a0500", Fmt.counts(listOf(t))) }
+    @Test fun newsAboutVirusesNeedNoRepair() {
+        val d = at("2026-12-20T09:00:00"); val news = track("lab:v1:n1000000", d, 0).replace("\"devices\":0", "\"devices\":3000000,\"info\":1").replace("\"servers\":1240", "\"servers\":0"); val p = plan(listOf(news, track("a", d, 1500)), listOf(d to listOf(0, 1)))
+        assertTrue(p.tracks[0].info); assertEquals("Заражено устройств: 3\u00a0млн", Fmt.counts(listOf(p.tracks[0]))); assertEquals("Серверов: 1\u00a0240 · Устройств: 3\u00a0000 · Людей: 1\u00a0500", Fmt.counts(p.tracks))
+        assertEquals(listOf(Kind.NEW), p.events(emptyList()).map { it.kind })
+    }
     @Test fun sameCourseAsSimulation() { val a = fx.getJSONArray("courses"); assertTrue(a.length() > 40); for (i in 0 until a.length()) { val o = a.getJSONObject(i); val c = plan.course(plan.tracks.first { it.id == o.getString("id") }, press); assertEquals(o.getLong("start"), c.start); assertEquals(o.getLong("by"), c.by); assertEquals(o.getLong("back"), c.back); assertEquals(o.getLong("end"), c.end) } }
     @Test fun sameNumbers() {
         fx.getJSONArray("nums").let { a -> for (i in 0 until a.length()) assertEquals(a.getJSONArray(i).getString(1), Fmt.big(a.getJSONArray(i).getDouble(0))) }

@@ -61,11 +61,18 @@ object Notifier {
     private fun active(c: Context, id: Int) = c.getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == id }
 
     fun alert(c: Context, p: Plan, a: Show.Alert) {
-        val l = a.tracks.sortedByDescending { it.people }; val one = l[0]; val sites = l.firstOrNull { it.sites.isNotEmpty() }?.sites ?: ""; val pic = MapImage.draw(c, l, 0xFFFF5C52.toInt(), sites)
-        val war = l.any { it.atk != null }; val all = l.all { it.atk != null }; val title = if (l.size == 1) (if (war) "🛡️ ${one.title}" else "🔴 ${one.title}") else "🔴 ${l.size} ${Fmt.plural(l.size.toLong(), "сбой", "сбоя", "сбоев")}: ${l.take(3).joinToString(", ") { it.short }}"; val counts = Fmt.counts(l)
+        if (a.tracks.all { it.info }) { news(c, p, a); return }
+        val l = a.tracks.filter { !it.info }.sortedByDescending { it.people }; val also = a.tracks.filter { it.info }; val one = l[0]; val sites = l.firstOrNull { it.sites.isNotEmpty() }?.sites ?: ""; val pic = MapImage.draw(c, l, 0xFFFF5C52.toInt(), sites)
+        val war = l.any { it.atk != null }; val all = l.all { it.atk != null }; val title = if (l.size == 1) (if (war) "🛡️ ${one.title}" else "🔴 ${one.title}") else "🔴 ${l.size} ${Fmt.plural(l.size.toLong(), "сбой", "сбоя", "сбоев")}: ${l.take(3).joinToString(", ") { it.short }}"; val counts = Fmt.counts(l) + also.joinToString("") { ". 🦠 ${it.title}" }
         post(c, a.noteId, base(c, p, l).setContentTitle(title).setContentText(if (all) (if (l.size == 1) "Угроза ${THREAT[one.atk!!.level]}. ${one.text}" else counts) else sites.ifEmpty { counts }).setColor(0xFFFF5C52.toInt()).setLargeIcon(pic).setStyle(NotificationCompat.BigPictureStyle().bigPicture(pic).bigLargeIcon(null as android.graphics.Bitmap?).setBigContentTitle(title).setSummaryText(counts) /* the system shows two lines at most */)
             .addAction(0, if (all) "Отразить" else if (war) "Отразить и починить" else if (l.size == 1) "Починить" else "Починить всё", press(c, if (all) REPEL else FIX, a.noteId, l)).addAction(0, "Подробнее", open(c, one.id)).also { if (!war) it.addAction(0, "Обойти", press(c, BY, a.noteId, l)) })
         Log.i(TAG, "alert ${a.noteId}: $title | $sites | $counts")
+    }
+    /** News about a virus of the player: a map and a text, nothing to press but "Подробнее". */
+    private fun news(c: Context, p: Plan, a: Show.Alert) {
+        val l = a.tracks.sortedByDescending { it.at }; val one = l[0]; val color = 0xFFD55181.toInt(); val title = "🦠 ${one.title}"; val text = one.text + l.drop(1).joinToString("") { "\n${it.title}" }
+        post(c, a.noteId, base(c, p, l).setContentTitle(title).setContentText(one.text).setColor(color).setLargeIcon(MapImage.draw(c, listOf(one), color)).setStyle(NotificationCompat.BigTextStyle().bigText(text)).addAction(0, "Подробнее", open(c, one.id)))
+        Log.i(TAG, "news ${a.noteId}: $title | $text")
     }
     /** A favourite site with its own notifications: it stopped working or works again. */
     private fun site(c: Context, p: Plan, u: Show.Site) {
@@ -97,12 +104,12 @@ object Notifier {
     }
     /** A button was pressed. The press is stored first; the world repeats it when the game opens. */
     fun pressed(c: Context, act: String, note: Int, ids: List<String>) {
-        val p = Store.plan(c) ?: return; val k = Clock.now(c); val now = k.wall - p.turn; val l = p.tracks.filter { it.id in ids }; if (l.isEmpty()) { NotificationManagerCompat.from(c).cancel(note); return }
+        val p = Store.plan(c) ?: return; val k = Clock.now(c); val now = k.wall - p.turn; val l = p.tracks.filter { it.id in ids && !it.info }; if (l.isEmpty()) { NotificationManagerCompat.from(c).cancel(note); return }
         Store.addPresses(c, l.filter { act != BY || it.atk == null }.map { Press(it.id, k.wall - k.skew, if (act == BY) "by" else if (it.atk != null) "repel" else "fix") }); working(c, p, note, l, Store.presses(c, p), now)
         val s = Store.shown(c); for (e in p.events(Store.presses(c, p))) if (e.at <= now && e.tracks.any { it.id in ids } && e.kind != Kind.NEW) s.done += e.key; Store.write(c, "shown", s.json().toString()); schedule(c)
     }
     fun test(c: Context) {
-        val p = Store.plan(c) ?: return; val t = p.tracks.lastOrNull() ?: return; val pic = MapImage.draw(c, listOf(t), 0xFFFF5C52.toInt(), t.sites); val title = "🔴 Проба: ${t.title}"
+        val p = Store.plan(c) ?: return; val t = p.tracks.lastOrNull { !it.info } ?: return; val pic = MapImage.draw(c, listOf(t), 0xFFFF5C52.toInt(), t.sites); val title = "🔴 Проба: ${t.title}"
         post(c, 7, base(c, p, listOf(t)).setContentTitle(title).setContentText(Fmt.counts(listOf(t))).setColor(0xFFFF5C52.toInt()).setContentIntent(open(c, "")).setLargeIcon(pic).setStyle(NotificationCompat.BigPictureStyle().bigPicture(pic).bigLargeIcon(null as android.graphics.Bitmap?).setSummaryText("Так выглядит сообщение о сбое. Всё работает!")))
     }
 }

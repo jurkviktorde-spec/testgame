@@ -11,6 +11,7 @@ import { Chart } from './chart'
 import { chipState, worst } from './hud'
 import { Btn, countryName, Empty, Fact, gameNow, Head, kindOf, nameOf, Num, objRow, Row, Section, TYPE_ICON, useAsk, useTick } from './kit'
 import { AtkLive, AtkReport, ATK_ICON } from './attack'
+import { CostNote } from './lab/kit'
 import { shareCard } from './share'
 import { StatusText } from './sites'
 import { Reply, Said } from './talk'
@@ -44,6 +45,7 @@ function Live({ i }: { i: Incident }) {
         {!i.by && !i.start && <Btn icon={Route} hint="Пустить трафик другим путём, люди вернутся за минуты" onClick={() => { sfx('stage'); void sim.bypass(i.target) }}>Обойти поломку</Btn>}
         {i.crews < 3 && <Btn icon={ship ? Ship : Truck} hint="Работа на месте пойдёт быстрее, дорога и погода останутся прежними" onClick={() => { sfx('build'); void sim.crews(i.id) }}>{ship ? 'Ещё одно судно' : 'Ещё одна бригада'}</Btn>}
       </div>
+      <CostNote id={i.id} />
       <Section title="Падение и восстановление"><Chart label="Сколько задетых людей в сети" lines={line} from={i.at} to={to} f={big} h={120} max={i.impact.people} live /></Section>
       <Section title="Где задело">{i.impact.by.slice(0, 6).map(([c, p]) => <Row key={c} title={C[c].name} end={big(p * loss) === '0' ? 'в сети' : big(p * loss)} sub={`Задело ${big(p)}`} onClick={() => nav.open({ k: 'object', id: 'c:' + C[c].cc })} />)}{i.impact.by.length > 6 && <p class="note">И ещё {i.impact.by.length - 6} {plural(i.impact.by.length - 6, 'страна', 'страны', 'стран')}</p>}{!i.impact.by.length && <p class="note">Почти никто не заметил.</p>}</Section>
       <SiteHits id={i.id} />
@@ -70,6 +72,7 @@ function Repaired({ h }: { h: HistoryItem }) {
     <div class="body">
       <div class="result"><Stars n={h.stars} /><p>{h.byPlayer ? (h.stars === 3 ? 'Быстро заметили и быстро вернули людей в сеть.' : h.stars === 2 ? 'Хорошо. Ещё звезда даётся за реакцию до 5 минут и возврат людей за 2 часа.' : 'Готово. Звёзды дают за быстрый старт ремонта и обход, а не за длину ремонта.') : 'Дежурная команда справилась без вас.'}</p></div>
       <div class="facts two"><Fact name="Вернули в сеть" v={<Num v={h.people} f={big} ms={1200} />} note="человек" /><Fact name="Связь вернулась через" v={duration(Math.round(h.backMs / MIN) * MIN)} /><Fact name="Ремонт длился" v={duration(Math.round(h.repairMs / MIN) * MIN)} /><Fact name="Устройств задело" v={big(h.devices)} /></div>
+      <CostNote id={h.id} />
       <Section title="Падение и восстановление"><Chart label="Сколько задетых людей в сети" lines={line} from={h.at} to={h.end} f={big} h={120} max={h.people || 1} /></Section>
       <Section title="Больше всего задело">{h.countries.slice(0, 5).map(([c, p]) => <Row key={c} title={live.v.w.data.countries[c].name} end={big(p)} />)}</Section>
       <Said topic={h.id} /><Log log={h.log} now={h.end} />{h.method && <p class="note">Способ: {h.method.toLowerCase()}</p>}
@@ -78,7 +81,7 @@ function Repaired({ h }: { h: HistoryItem }) {
   </>
 }
 export function Incidents() {
-  const l = use(live, v => v.slow?.incidents) ?? []; useTick(1000); const now = gameNow(), wait = l.filter(i => !i.start || !i.by).length
+  const l = use(live, v => v.slow?.incidents) ?? []; useTick(1000); const now = gameNow(), wait = l.filter(i => (!i.start || !i.by) && !i.atk?.me).length
   return <><Head icon={Wrench} title="Аварии и атаки" sub={l.length ? `${l.length} ${plural(l.length, 'авария', 'аварии', 'аварий')}` : undefined} />
     <div class="body">{!l.length && <Empty icon={ShieldCheck}>Всё работает. Можно отдохнуть или устроить хаос самому.</Empty>}{worst(l).map(i => { const c = chipState(i, now); return <Row key={i.id} icon={i.atk ? ATK_ICON[i.kind as AttackKind] : TYPE_ICON[kindOf(i.target)]} tone={i.start ? 'warn' : 'bad'} title={i.title} sub={<>{c.text}<br />{c.out > 1 ? `Без связи ${big(c.out)}` : 'Люди снова в сети'}</>} onClick={() => nav.open({ k: 'inc', id: i.id })} /> })}</div>
     {wait > 0 && <footer class="foot"><Btn icon={Wrench} tone="main" class="big" sound={false} onClick={() => { sfx('fix'); feel('heavy'); void sim.fixAll() }} hint="Ремонт и обход для каждой поломки">Починить всё</Btn></footer>}</>

@@ -1,6 +1,6 @@
 import econ from '../data/econ.json'
 import world from '../data/world.json'
-import type { Country } from '../sim/types'
+import type { AttackKind, Country } from '../sim/types'
 import type { Act, Build, Form, Rg, Sec, Trick, Way } from './types'
 
 type Econ = [gdp: number /* billion $ */, air: number /* million passengers a year */, town: number /* % */, srv: number /* thousand */, acc: number /* % of adults with an account */, beds: number]
@@ -114,3 +114,5 @@ export const PER = LAND.map((c, i) => SECS.map(s => SEC[s].per(c, E[c.cc], RICH[
 const OFFICE = [0.05, 0.03, 0.03, 0.03, 0.05, 0.15, 0.5, 1.4, 2.6, 2.9, 2.9, 2.7, 2.1, 2.4, 2.6, 2.4, 2, 1.2, 0.6, 0.35, 0.25, 0.2, 0.12, 0.08], LIFE = [0.3, 0.18, 0.12, 0.1, 0.14, 0.3, 0.65, 1.05, 1.3, 1.35, 1.4, 1.5, 1.6, 1.5, 1.45, 1.45, 1.5, 1.65, 1.7, 1.5, 1.2, 0.95, 0.7, 0.48]
 const NORM = [OFFICE, LIFE].map(l => 24 / l.reduce((a, b) => a + b, 0))
 export function busy(work: 0 | 1 | 2, hour: number, rest: boolean): number { if (!work) return 1; const l = work === 2 ? OFFICE : LIFE, i = Math.floor(hour) % 24, f = hour - Math.floor(hour); return (l[i] * (1 - f) + l[(i + 1) % 24] * f) * NORM[work === 2 ? 0 : 1] * (work === 2 && rest ? 0.25 : 1) }
+/** Kinds that make sense against a service, and which services can be chosen at all. Hospitals and emergency calls are left alone on purpose. */
+export const OPK: AttackKind[] = ['ddos', 'ransom', 'wiper', 'insider', 'phish'], OPS = SECS.filter(s => s !== 'hosp' && s !== 'sos')

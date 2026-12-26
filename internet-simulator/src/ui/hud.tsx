@@ -1,4 +1,4 @@
-import { Bell, Clock3, Globe, Hammer, Layers, Menu, MessageCircle, Newspaper, Power, RadioTower, Route, Search, ShieldAlert, Star, TrendingUp, Undo2, Wrench, Zap, Smartphone, X, ShieldCheck, TriangleAlert } from 'lucide-preact'
+import { Bell, Bug, Clock3, Globe, Hammer, HeartPulse, Layers, Menu, MessageCircle, Newspaper, Power, Route, Search, ShieldAlert, Star, TrendingUp, Undo2, Wrench, Zap, X, ShieldCheck, TriangleAlert } from 'lucide-preact'
 import { feel, live, nav, prefs, sfx, sim, toast, ui } from '../app/client'
 import { G } from '../app/globe-ref'
 import { use } from '../app/store'
@@ -9,8 +9,7 @@ import { roughly } from '../sim/notify'
 import { forecast, lossAt } from '../sim/repair'
 import type { AttackKind, Incident, Preset } from '../sim/types'
 import { Btn, gameNow, IconBtn, loadTone, nameOf, Num, useTick, type IconT } from './kit'
-import { openFon } from './fon/state'
-import { openIsp } from './isp/state'
+import { openLab } from './lab/state'
 import { clock, clockSec, dayText } from './words'
 
 export const tbps = (v: number) => (v < 1 ? `${int(v * 1000)}\u00a0Гбит/с` : `${v < 10 ? v.toFixed(1).replace('.', ',') : int(v)}\u00a0Тбит/с`)
@@ -19,7 +18,7 @@ export const worst = (l: Incident[]) => l.slice().sort((a, b) => +!!a.start - +!
 
 export function Top() {
   const s = use(live, v => v.s), slow = use(live, v => v.slow); useTick(1000); if (!s || !slow) return null
-  const n = slow.incidents.length, waiting = slow.incidents.filter(i => !i.start).length, now = gameNow(), off = s.demand ? s.offline / s.demand : 0
+  const n = slow.incidents.length, waiting = slow.incidents.filter(i => !i.start && !i.atk?.me).length, now = gameNow(), off = s.demand ? s.offline / s.demand : 0
   const [tone, text] = !n ? (Object.keys(slow.offs).length ? ['manual', `Выключено: ${Object.keys(slow.offs).length}`] : ['ok', 'Сеть работает']) : waiting ? ['bad', `${n} ${plural(n, 'авария', 'аварии', 'аварий')}`] : ['warn', `${n} в ремонте`]
   return <div class="top">
     <button type="button" class="online" aria-label="Статистика" onClick={() => { feel('tap'); nav.open({ k: 'stats' }) }}><Num v={s.online} f={big} class="numeral" /><small>{off > 0.0005 ? <>онлайн, <em>без связи {big(s.offline)}</em></> : 'людей онлайн'}</small></button>
@@ -50,7 +49,7 @@ const HELP: Record<string, Preset> = { cloud: 'sites', dc: 'sites', cdn: 'video'
 /** The most useful thing to do right now: everything the player sees here follows from the state of the world. */
 export function mainAction(): Action {
   const { s, slow, w } = live.v, now = gameNow(), inc = slow?.incidents ?? []
-  const wait = inc.filter(i => !i.start), hot = worst(wait.filter(i => i.atk))[0], out = inc.filter(i => !i.atk && !i.by && i.impact.people * lossAt(i, now) > 0), fix = (id: string) => { sfx('fix'); feel('heavy'); void sim.fix(id) }
+  const wait = inc.filter(i => !i.start && !i.atk?.me), hot = worst(wait.filter(i => i.atk))[0], out = inc.filter(i => !i.atk && !i.by && i.impact.people * lossAt(i, now) > 0), fix = (id: string) => { sfx('fix'); feel('heavy'); void sim.fix(id) }
   if (hot && wait.length === 1) return { name: 'Отразить атаку', hint: hot.title, icon: ShieldAlert, tone: 'main', run: () => repel(hot) }
   if (wait.length > 1) return { name: hot ? `Отразить и починить всё (${wait.length})` : `Починить всё (${wait.length})`, hint: 'Ремонт и обход для каждой поломки', icon: hot ? ShieldAlert : Wrench, tone: 'main', run: () => { sfx('fix'); feel('heavy'); void sim.fixAll() } }
   if (wait.length) return { name: 'Починить', hint: wait[0].title, icon: Wrench, tone: 'main', run: () => fix(wait[0].id) }
@@ -69,7 +68,7 @@ export function Main() { use(live, v => v.s); const a = mainAction(); return <Bt
 
 export function Dock() {
   const bad = use(live, v => v.s?.apps.reduce((a, x) => a + (x ? 1 : 0), 0) ?? 0), slow = use(live, v => v.slow), placing = use(ui, u => u.placing), picking = use(ui, u => u.picking); if (placing || picking) return null
-  return <div class="dock"><Chips /><Main /><nav><Tab icon={Globe} name="Сайты" k="sites" n={bad} /><Tab icon={RadioTower} name="Провайдер" run={openIsp} /><Tab icon={Hammer} name="Построить" k="build" /><Tab icon={Smartphone} name="Смартфоны" run={openFon} /><Tab icon={Menu} name="Меню" k="menu" /></nav>{slow?.sandbox === false && <ScenarioBar />}</div>
+  return <div class="dock"><Chips /><Main /><nav><Tab icon={Globe} name="Сайты" k="sites" n={bad} /><Tab icon={Bug} name="Вирусы" run={() => openLab()} /><Tab icon={Hammer} name="Построить" k="build" /><Tab icon={HeartPulse} name="Ущерб" run={() => openLab('life')} /><Tab icon={Menu} name="Меню" k="menu" /></nav>{slow?.sandbox === false && <ScenarioBar />}</div>
 }
 function Tab({ icon: I, name, k, run, n = 0 }: { icon: IconT; name: string; k?: 'sites' | 'build' | 'layers' | 'stats' | 'menu'; run?: () => void; n?: number }) { return <button type="button" onClick={() => { feel('tap'); sfx('tap'); if (run) run(); else if (k) nav.open({ k }) }}><I size={24} strokeWidth={1.9} /><span>{name}</span>{n > 0 && <em aria-label={`С проблемами: ${n}`}>{n}</em>}</button> }
 import { SCENARIOS } from '../sim/scenarios'

@@ -22,8 +22,8 @@ class Track(j: JSONObject) {
     val people = j.getDouble("people")
     val devices = j.getDouble("devices")
     val servers = j.getDouble("servers")
-    val towers = j.optDouble("towers", 0.0)
-    val phones = j.optInt("phones", 0) == 1
+    /** A piece of news, for example about a virus: there is nothing to repair. */
+    val info = j.optInt("info", 0) == 1
     val duty = j.getLong("duty")
     val dutyBy = j.getLong("dutyBy")
     val byMs = j.getLong("byMs")
@@ -130,7 +130,7 @@ class Plan(j: JSONObject, private val zone: ZoneId = ZoneId.systemDefault()) {
         val out = ArrayList<Event>(); if (!set.on) return out
         for (n in notes) out += Event(n.at, Kind.NEW, "n${n.id}:${n.at}", n.tracks, n.id)
         for (t in tracks) {
-            if (!mine(t, presses)) continue
+            if (t.info || !mine(t, presses)) continue
             val c = course(t, presses); val id = noteIdOf(t); var x = c.start
             if (t.atk == null) for (k in 0 until t.stages.size - 1) { x += t.stages[k].second; out += Event(x, Kind.STAGE, "s${t.id}:$k", listOf(t), id) }
             if (c.end - c.back > 30 * MIN && (t.bk > 0 || t.atk != null)) out += Event(afterQuiet(c.back), Kind.BACK, "b${t.id}", listOf(t), id)
@@ -176,7 +176,8 @@ object Fmt {
         ms > 3600000L -> step(ms, 600000L)
         else -> max(60000L, step(ms, 60000L))
     }
-    fun counts(l: List<Track>) = if (l.all { it.phones }) "Телефонов: ${big(l.sumOf { it.devices })} · Людей: ${big(l.sumOf { it.people })}" else listOfNotNull(l.sumOf { it.towers }.let { n -> if (n > 0) "Вышек: ${big(n)}" else null }, l.sumOf { it.servers }.let { n -> if (n > 0 || l.none { it.towers > 0 || it.phones }) "Серверов: ${big(n)}" else null }).joinToString(" · ") + " · Устройств: ${big(l.sumOf { it.devices })} · Людей: ${big(l.sumOf { it.people })}"
+    /** News about viruses have no servers and no people behind them, only devices. */
+    fun counts(l: List<Track>) = if (l.all { it.info }) "Заражено устройств: ${big(l.maxOf { it.devices })}" else l.filter { !it.info }.let { x -> "Серверов: ${big(x.sumOf { it.servers })} · Устройств: ${big(x.sumOf { it.devices })} · Людей: ${big(x.sumOf { it.people })}" }
 }
 
 /** What has been shown already. */

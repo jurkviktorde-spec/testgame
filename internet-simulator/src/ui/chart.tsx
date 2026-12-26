@@ -5,10 +5,11 @@ import { clock, clockSec, dayText } from './words'
 export const SERIES = ['#2FA597', '#4F86E8', '#C98500', '#D55181']
 export interface Line { name: string; color?: string; p: Point[] }
 export interface Mark { a: number; b: number; m: boolean; n: string }
-interface P { lines: Line[]; from: number; to: number; f: (v: number) => string; h?: number; min?: number; max?: number; marks?: Mark[]; guide?: { v: number; name: string }; min0?: number; onWindow?: (from: number, to: number) => void; label: string; live?: boolean }
+interface P { lines: Line[]; from: number; to: number; f: (v: number) => string; h?: number; min?: number; max?: number; marks?: Mark[]; guide?: { v: number; name: string }; min0?: number; onWindow?: (from: number, to: number) => void; label: string; live?: boolean; rel?: boolean /* the time is counted from the beginning, not by the clock */ }
 const nice = (v: number) => { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)), k = v / p; return (k <= 1 ? 1 : k <= 1.5 ? 1.5 : k <= 2 ? 2 : k <= 3 ? 3 : k <= 5 ? 5 : k <= 7.5 ? 7.5 : 10) * p }
 /** Many objects of one company switched off together are one stripe, not fifty on top of each other. */
 function merged(l: Mark[]): Mark[] { const out: Mark[] = []; for (const kind of [false, true]) { let cur: Mark | null = null; for (const m of l.filter(x => x.m === kind).sort((a, b) => a.a - b.a)) { const end = m.b || Infinity; if (cur && m.a <= (cur.b || Infinity)) cur.b = end === Infinity || !cur.b ? 0 : Math.max(cur.b, end); else out.push((cur = { ...m })) } } return out }
+const later = (t: number) => (t < 36e5 ? `${Math.round(t / 6e4)} мин` : t < 1728e5 ? `${(t / 36e5).toFixed(t % 36e5 ? 1 : 0).replace('.', ',')} ч` : `${(t / 864e5).toFixed(t % 864e5 ? 1 : 0).replace('.', ',')} дн.`)
 const FONT = '500 11px "Golos Text Variable",sans-serif'
 /** Line chart for fingers: drag moves along the time, two fingers zoom, a touch shows exact values. */
 export function Chart(props: P) {
@@ -20,8 +21,8 @@ export function Chart(props: P) {
     const x = c.getContext('2d')!; x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, W, H); const T = 8, B = H - 20, L = 2, R = W - 2, X = (t: number) => L + ((t - s.from) / (s.to - s.from)) * (R - L), Y = (v: number) => B - ((v - s.lo) / (s.hi - s.lo)) * (B - T); x.font = FONT; x.textBaseline = 'middle'
     for (const m of merged(q.marks ?? [])) { const a = Math.max(L, X(m.a)), b = Math.min(R, X(m.b || s.to)); if (b < L || a > R) continue; x.fillStyle = m.m ? 'rgba(161,140,255,.2)' : 'rgba(255,92,82,.17)'; x.fillRect(a, T, Math.max(2, b - a), B - T); x.fillStyle = m.m ? '#A18CFF' : '#FF5C52'; x.fillRect(a, B - 2, Math.max(2, b - a), 2) }
     x.lineWidth = 1; for (let i = 0; i <= 2; i++) { const v = s.lo + ((s.hi - s.lo) * i) / 2, y = Y(v); x.strokeStyle = 'rgba(157,176,181,.14)'; x.beginPath(); x.moveTo(L, Math.round(y) + 0.5); x.lineTo(R, Math.round(y) + 0.5); x.stroke() }
-    const span = s.to - s.from, step = [5e3, 15e3, 30e3, 6e4, 12e4, 3e5, 6e5, 9e5, 18e5, 36e5, 72e5, 108e5, 216e5, 432e5, 864e5, 1728e5, 4320e5, 6048e5, 12096e5, 2592e6, 7776e6, 15552e6].find(k => span / k <= Math.max(2, W / 90)) ?? 31536e6, off = new Date(s.to).getTimezoneOffset() * 60000
-    x.fillStyle = '#8DA2A8'; x.textAlign = 'center'; for (let t = Math.ceil((s.from - off) / step) * step + off; t <= s.to; t += step) { const px = X(t); if (px < 20 || px > W - 20) continue; x.fillText(step >= 864e5 ? dayText(t) : step < 6e4 ? clockSec(t) : clock(t), px, H - 7) }
+    const span = s.to - s.from, step = [5e3, 15e3, 30e3, 6e4, 12e4, 3e5, 6e5, 9e5, 18e5, 36e5, 72e5, 108e5, 216e5, 432e5, 864e5, 1728e5, 4320e5, 6048e5, 12096e5, 2592e6, 7776e6, 15552e6].find(k => span / k <= Math.max(2, W / 90)) ?? 31536e6, off = q.rel ? 0 : new Date(s.to).getTimezoneOffset() * 60000
+    x.fillStyle = '#8DA2A8'; x.textAlign = 'center'; for (let t = Math.ceil((s.from - off) / step) * step + off; t <= s.to; t += step) { const px = X(t); if (px < 20 || px > W - 20) continue; x.fillText(q.rel ? later(t) : step >= 864e5 ? dayText(t) : step < 6e4 ? clockSec(t) : clock(t), px, H - 7) }
     const k = Math.min(1, (performance.now() - s.born) / 700), reveal = 1 - (1 - k) ** 3; x.save(); x.beginPath(); x.rect(0, 0, L + (R - L) * reveal, H); x.clip()
     if (q.guide) { const y = Y(q.guide.v); x.setLineDash([3, 4]); x.strokeStyle = 'rgba(232,241,242,.45)'; x.beginPath(); x.moveTo(L, y); x.lineTo(R, y); x.stroke(); x.setLineDash([]) }
     q.lines.forEach((l, i) => {
@@ -36,7 +37,7 @@ export function Chart(props: P) {
     const tp = tip.current!; if (s.touch !== null) {
       const t = s.from + ((s.touch - L) / (R - L)) * span; x.strokeStyle = 'rgba(232,241,242,.6)'; x.lineWidth = 1; x.beginPath(); x.moveTo(s.touch, T); x.lineTo(s.touch, B); x.stroke(); const rows: string[] = []; let when = t
       q.lines.forEach((l, i) => { if (!l.p.length) return; let o = l.p[0]; for (const p of l.p) if (Math.abs(p.t - t) < Math.abs(o.t - t)) o = p; when = o.t; const col = l.color ?? SERIES[i % 4]; x.beginPath(); x.arc(X(o.t), Y(o.v), 4.5, 0, 7); x.fillStyle = col; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 1.5; x.stroke(); rows.push(`<span><i style="background:${col}"></i>${q.lines.length > 1 ? esc(l.name) + ' ' : ''}<b>${q.f(o.v)}</b></span>`) })
-      const m = (q.marks ?? []).find(m => when >= m.a && when <= (m.b || Infinity)); tp.innerHTML = `<time>${dayText(when)}, ${span < 36e5 ? clockSec(when) : clock(when)}</time>${rows.join('')}${m ? `<em>${esc(m.n)}</em>` : ''}`; tp.style.opacity = '1'; const w = tp.offsetWidth; tp.style.transform = `translate(${Math.max(0, Math.min(W - w, s.touch < W / 2 ? s.touch + 10 : s.touch - w - 10))}px,0)`
+      const m = (q.marks ?? []).find(m => when >= m.a && when <= (m.b || Infinity)); tp.innerHTML = `<time>${q.rel ? `через ${later(when)}` : `${dayText(when)}, ${span < 36e5 ? clockSec(when) : clock(when)}`}</time>${rows.join('')}${m ? `<em>${esc(m.n)}</em>` : ''}`; tp.style.opacity = '1'; const w = tp.offsetWidth; tp.style.transform = `translate(${Math.max(0, Math.min(W - w, s.touch < W / 2 ? s.touch + 10 : s.touch - w - 10))}px,0)`
     } else tp.style.opacity = '0'
     c.dataset.last = q.lines.map(l => l.p.at(-1)?.v ?? '').join(',')
   }

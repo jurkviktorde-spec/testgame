@@ -26,6 +26,12 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'away', name: 'На связи из кармана', text: 'Почините сбой кнопкой в уведомлении', icon: 'bell', check: s => s.s.history.some(h => h.bg && h.byPlayer) },
   { id: 'auto', name: 'Пусть работает само', text: 'Включите правило автоматизации, которое сработает', icon: 'bot', check: s => s.s.rules.some(r => r.on && r.hits > 0) },
   { id: 'switch', name: 'Рубильник', text: 'Выключите что-нибудь вручную и включите обратно', icon: 'power', check: s => s.s.journal.some(e => e.m && e.b) },
+  { id: 'sneeze', name: 'Мировой чих', text: 'Ваш вирус заразил миллион устройств', icon: 'bug', check: s => own(s).some(v => v.cum >= 1e6) },
+  { id: 'plague', name: 'Больше, чем в истории', text: 'Ваш вирус заразил больше 50 млн устройств', icon: 'skull', check: s => own(s).some(v => v.cum >= 50e6) },
+  { id: 'ghost', name: 'Невидимка', text: 'Ваш вирус заразил 100 тысяч устройств раньше, чем его нашли', icon: 'ghost', check: s => own(s).some(v => v.cum >= 1e5 && !(v.found && v.found <= s.s.time)) },
+  { id: 'doctor', name: 'Мировой доктор', text: 'Помогите победить чужой вирус', icon: 'heart', check: s => all(s).some(v => v.by >= 0 && v.end && Object.keys(v.help).length > 0) },
+  { id: 'costly', name: 'Дорогой день', text: 'Ущерб людям дошёл до миллиарда долларов', icon: 'coins', check: s => (s.s.lab?.usd ?? 0) >= 1e9 },
 ]
+const all = (s: Sim) => [...(s.s.lab?.list ?? []), ...(s.s.lab?.past ?? [])], own = (s: Sim) => all(s).filter(v => v.by < 0)
 /** The largest number of incidents that were active at the same moment among recent ones. */
 function chain(s: Sim) { const h = s.s.history.slice(-14); let best = 0; for (const x of h) best = Math.max(best, h.filter(y => y.at <= x.at && y.end > x.at && y.byPlayer).length); return best }

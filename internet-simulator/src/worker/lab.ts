@@ -1,6 +1,6 @@
 import { APP_IDX, APPS } from '../data/apps'
-import { ACT, DEV, E, GDP_H, HAVE, IX, LAND, nameOf, PER, REG, RG, RGS, rgOf, SEC, SECS, WAY, WAYS } from '../lab/data'
-import { Lab, newLab, OPK, OPS } from '../lab/engine'
+import { ACT, DEV, E, GDP_H, HAVE, IX, LAND, nameOf, PER, REG, RG, rgOf, SEC, SECS, WAY, WAYS } from '../lab/data'
+import { Lab, newLab } from '../lab/engine'
 import { read } from '../lab/hist'
 import { secAt, type Cause } from '../lab/life'
 import type { Act, Build, Dev, Help, Op, Rg, Sec, Strain } from '../lab/types'
@@ -73,7 +73,7 @@ export type Layer = 'inf' | 'prot' | 'dmg' | 'sec'
 export const labApi = {
   labInfo() {
     const s = lab.s, L = lab.life, t = s.t; return { t, heat: s.heat, now: L.now + lab.direct, direct: lab.direct, usd: s.usd, since: s.since, list: s.list.map(brief).filter(x => x.seen), past: [...s.past].reverse().map(brief), army: lab.army(), armies: lab.mine().filter(x => isOn(x, 'army') && !x.hush && !x.kill).map(x => ({ i: x.i, nm: x.b.nm, col: x.b.col, sign: x.b.sign, n: sums(x).i })), mine: lab.mine().length,
-      secs: SECS.map((k, i) => ({ s: k, usd: L.sec[i], h: L.health(i), u: L.units(i), tot: s.tot[i], dry: 0 })), ops: [...s.ops].reverse().slice(0, 20).map(act), hits: sim.s.incidents.filter(i => i.atk?.own).map(i => { const c = courseOf(i), k = stageAt(c, sim.s.time); return { id: i.id, title: i.title, kind: i.kind as AttackKind, name: ATK[i.kind as AttackKind].name, target: sim.name(i.target), at: i.at, stage: STAGES[k], people: Math.round(i.impact.people * sim.loss(i)), over: sim.s.time >= c.over, nm: i.atk!.own!.nm } }), vir: sim.s.incidents.filter(i => i.atk?.vir).map(i => ({ id: i.id, title: i.title, v: i.atk!.vir! })), first: [...L.who].sort((a, b) => b[1].usd - a[1].usd).slice(0, 3).map(([i, w]) => ({ i, nm: L.causes.find(c => c.i === i)?.nm ?? '', usd: w.usd })), n: L.who.size }
+      secs: SECS.map((k, i) => ({ s: k, usd: L.sec[i], h: L.health(i), u: L.units(i), tot: s.tot[i], dry: 0 })), ops: [...s.ops].reverse().slice(0, 20).map(act), hits: sim.s.incidents.filter(i => i.atk?.own).map(i => { const c = courseOf(i), k = stageAt(c, sim.s.time); return { id: i.id, title: i.title, kind: i.kind as AttackKind, name: ATK[i.kind as AttackKind].name, target: sim.name(i.target), at: i.at, stage: STAGES[k], people: Math.round(i.impact.people * sim.loss(i)), over: sim.s.time >= c.over, nm: i.atk!.own!.nm } }), olds: sim.s.history.filter(h => h.atk?.own).slice(-10).reverse().map(h => ({ id: h.id, title: h.title, kind: h.kind as AttackKind, at: h.at, people: h.people, nm: h.atk!.own!.nm })), vir: sim.s.incidents.filter(i => i.atk?.vir).map(i => ({ id: i.id, title: i.title, v: i.atk!.vir! })), first: [...L.who].sort((a, b) => b[1].usd - a[1].usd).slice(0, 3).map(([i, w]) => ({ i, nm: L.causes.find(c => c.i === i)?.nm ?? '', usd: w.usd })), n: L.who.size }
   },
   /** Numbers for the colours of the map: [people or money behind it, value]. */
   labMap(k: Layer, id = '') {
@@ -133,14 +133,13 @@ export const labApi = {
   labPlanSec(o: { sec: Sec; ccs: string[]; kind: AttackKind; pow: number; hide: number; army: string }) {
     const d = dry(o.kind, o.pow, o.hide, o.army, 0, {}, []), v = curveOf(d.o, [0.3, 0.5, 0.75][o.pow - 1] * boost(o.kind, d.bots, 0.8, 0.2)), k = secAt[o.sec], s = SEC[o.sec]; let area = 0; for (let q = 1; q < v.p.length; q++) area += ((v.p[q].v + v.p[q - 1].v) / 2) * ((v.p[q].t - v.p[q - 1].t) / HOUR); const top = Math.max(...v.p.map(p => p.v)); let usd = 0, u = 0; for (const cc of o.ccs) { const c = IX.get(cc); if (c === undefined) continue; usd += GDP_H[c] * s.share * area * (1 - s.cover * 0.5); u += PER[c][k] * area * (1 - s.cover * 0.5) } return { curve: v, top, usd, units: u, plan: d.plan, chance: d.chance, bots: d.bots }
   },
-  labConst() { return { ops: OPS, opk: OPK, land: LAND.map((c, i) => ({ cc: c.cc, n: c.name, r: REG[i] as Rg, v: HAVE[i][1] + HAVE[i][0], where: inCountry(c.cc, c.name) })).sort((a, b) => b.v - a.v), rg: RGS.map(r => ({ r, n: RG[r], ccs: LAND.filter((_, i) => REG[i] === r).map(c => c.cc) })) } },
 }
 export type { Act, Build, Defence, Dev, Help, Rg, Sec }
 export const labTrim = () => lab?.trim()
 /** What the viruses of the player will do while the game is closed: short news for the shade. */
 export function labTracks(until: number, shift: number): Track[] {
   if (!lab || !lab.s.list.some(x => x.by < 0)) return []; const t0 = sim.s.time, out: Track[] = []
-  for (const e of lab.ahead(Math.min(until, t0 + 3 * DAY))) { if (e.t < t0 + 5 * MIN) continue; const l = LAND[e.at], n = `«${e.nm}»`, sum = `Заражено устройств: ${big(e.cum)}`, [title, text] = ({ n: [`Вирус ${n}: ${big(e.n)} заражённых`, `Больше всего ${inCountry(l.cc, l.name)}.`], found: [`Вирус ${n} обнаружен`, `${sum}. Защитники разбирают образец и готовят лекарство.`], sig: [`Готово лекарство от ${n}`, `${sum}. Дальше вирус будет расти медленнее.`], down: [`Центр управления ${n} отключён`, `${sum}. Вирус остался без хозяина.`], fire: [`Вирус ${n} начал действовать`, `${sum}.`], end: [`Вирус ${n} побеждён`, `За всё время: ${big(e.cum)} устройств.`], patch: ['', ''] } as Record<string, [string, string]>)[e.k]; out.push({ id: `lab:${e.i}:${e.k}${e.n || ''}`, at: e.t + shift, title, short: e.nm, text, info: 1, place: l.name, people: 0, devices: Math.round(e.cum), servers: 0, duty: 0, dutyBy: 0, byMs: 0, bk: 0, stages: [], start: 0, by: 0, mine: true, lat: l.lat, lon: l.lon, line: [], sites: '', fav: [] }) } return out
+  for (const e of lab.ahead(Math.min(until, t0 + 3 * DAY))) { if (e.t < t0 + 5 * MIN) continue; const l = LAND[e.at], n = `«${e.nm}»`, sum = `Заражено устройств: ${big(e.cum)}`, [title, text] = ({ n: [`Вирус ${n}: ${big(e.n)} заражённых`, `Больше всего ${inCountry(l.cc, l.name)}.`], found: [`Вирус ${n} обнаружен`, `${sum}. Защитники разбирают образец и готовят лекарство.`], sig: [`Готово лекарство от ${n}`, `${sum}. Дальше вирус будет расти медленнее.`], down: [`Центр управления ${n} отключён`, `${sum}. Вирус остался без хозяина.`], fire: [`Вирус ${n} начал действовать`, `${sum}.`], end: [`Вирус ${n} побеждён`, `За всё время: ${big(e.cum)} устройств.`], patch: ['', ''] } as Record<string, [string, string]>)[e.k]; out.push({ id: `lab:${e.i}:${e.k}${e.n || ''}`, at: e.t + shift, title, short: e.nm, text, info: 1, place: l.name, people: 0, devices: Math.round(e.cum), servers: 0, duty: 0, dutyBy: 0, byMs: 0, bk: 0, stages: [], start: 0, by: 0, mine: false, lat: l.lat, lon: l.lon, line: [], sites: '', fav: [] }) } return out
 }
 export const labFor = () => lab
 export { ACT }

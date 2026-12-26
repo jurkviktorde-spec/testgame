@@ -1,4 +1,4 @@
-import { ArrowLeft, Building, CalendarClock, ChevronDown, Gauge, Hammer, LineChart, Minus, Plus, Power, RefreshCw, RotateCcw, Route, Server, Shield, ShieldAlert, Smile, Snowflake, Star, Trash2, TrendingUp, Wrench } from 'lucide-preact'
+import { ArrowLeft, Building, CalendarClock, ChevronDown, Gauge, Hammer, LineChart, Minus, Plus, Power, RefreshCw, RotateCcw, Route, Server, Shield, ShieldAlert, Smile, Snowflake, Star, Trash2, TrendingUp, Wrench, Swords, HeartPulse } from 'lucide-preact'
 import { useMemo, useState } from 'preact/hooks'
 import { feel, live, nav, setPrefs, prefs, sfx, sim, toast, worldData, type Screen } from '../app/client'
 import { use } from '../app/store'
@@ -73,6 +73,7 @@ function Card({ id }: { id: string }) {
     {mine && <MineBlock id={id} />}
     {(n && node!.t !== 'sat' || group) && <Guards id={id} />}
     {(n && node!.t !== 'sat' || group) && <Row icon={ShieldAlert} title="Учебная атака" sub="Проверить, выдержит ли защита" onClick={() => nav.open({ k: 'train', id })} />}
+    {(n && node!.t !== 'sat' || group) && <Row icon={Swords} title="Атаковать самому" sub="Своя операция с прогнозом, защитники ответят сами" onClick={() => nav.open({ k: 'lab', p: 'atk', id })} />}{id.startsWith('c:') && <Row icon={HeartPulse} title="Чем живёт страна" sub="Оплата, такси, больницы и ущерб прямо сейчас" onClick={() => nav.open({ k: 'lab', p: 'land', cc: id.slice(2) })} />}
     {id.startsWith('c:') && <Row icon={Smile} title="Настроение и доверие" sub="Как люди здесь относятся к интернету" onClick={() => nav.open({ k: 'mood', id })} />}
     {n && node!.t !== 'sat' && node!.t !== 'net' && !mine && <Row icon={Server} title="Залы, стойки и серверы" sub={n.part > 0 ? `Выключено вами ${pct(n.part, n.part < 0.1 ? 2 : 0)}` : `${int(n.layout.srv)} ${plural(n.layout.srv, 'сервер', 'сервера', 'серверов')} в ${int(n.layout.racks)} ${plural(n.layout.racks, 'стойке', 'стойках', 'стойках')}. Любой можно выключить`} onClick={() => nav.open({ k: 'parts', id })} />}
     <About id={id} />
