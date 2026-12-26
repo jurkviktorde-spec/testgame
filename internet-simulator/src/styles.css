@@ -168,3 +168,4 @@ h1,h2,h3,h4,p,ol,blockquote{margin:0;padding:0}ol{list-style:none}small{font-siz
 .stages li>span>.sub{display:block;font-size:12.5px;color:var(--dim);text-align:left}.chip.vir>b{padding-left:0;align-self:end}.cause-h{padding:8px 0}.cause{padding-top:0}.lab .body>.cause+.cause{margin-top:-4px}.cause p{display:grid;grid-template-columns:1fr;gap:3px}.cause p b{margin-left:auto}.secs .spark{width:64px;flex:none}.cast+.seg button{padding:0 6px;font-size:13px}.cast+.seg{overflow:hidden}.cast-f .fact b{white-space:nowrap}
 .mk{display:flex;flex-direction:column;flex:1;min-height:0}@media (orientation:landscape){.mk{overflow-y:auto}.mk>.body{flex:none;overflow:visible}.mk>.cast+.seg{position:sticky;top:0;z-index:2}}
 .swatches button{aspect-ratio:auto;min-height:48px}h3 .link,.sec-h .link{min-height:48px;min-width:48px;margin:-14px 0;text-align:right}
+.secs .secs-in p b{display:inline;font-weight:700;margin-right:6px}
