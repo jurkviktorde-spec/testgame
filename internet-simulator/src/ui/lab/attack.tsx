@@ -57,7 +57,8 @@ export function Attacks() {
   </div><footer class="foot"><Btn icon={Swords} tone="main" class="big" onClick={() => go('atk')}>Новая атака</Btn></footer></>
 }
 export function OpScreen({ id }: { id: string }) {
-  const o = useAsk(() => sim.labOp(id), [id], 1000), now = gameNow(), key = o ? JSON.stringify(o.own) : ''; useTick(1000); const line = useMemo(() => (o ? [{ name: 'Сила удара', color: '#C98500', p: o.curve.p }] : []), [key, o?.end]), marks = useMemo(() => (o ? [...o.own.plan.filter(x => o.at + x[1] <= now).map(x => ({ a: o.at + x[1], b: o.at + x[1] + 1, m: true, n: 'Ответ защитников' })), ...(o.end ? [] : [{ a: now, b: now + 1, m: false, n: 'Сейчас' }])] : []), [key, Math.floor(now / 5000)])
+  const o = useAsk(async () => (await sim.labOp(id)) ?? false, [id], 1000), now = gameNow(), key = o ? JSON.stringify(o.own) : ''; useTick(1000); const line = useMemo(() => (o ? [{ name: 'Сила удара', color: '#C98500', p: o.curve.p }] : []), [key, o && o.end]), marks = useMemo(() => (o ? [...o.own.plan.filter(x => o.at + x[1] <= now).map(x => ({ a: o.at + x[1], b: o.at + x[1] + 1, m: true, n: 'Ответ защитников' })), ...(o.end ? [] : [{ a: now, b: now + 1, m: false, n: 'Сейчас' }])] : []), [key, Math.floor(now / 5000)])
+  if (o === null) return <><Head icon={Swords} title="Атака" /><div class="body"><div class="skeleton" /></div></>
   if (!o) return <><Head icon={Swords} title="Атака" /><Empty icon={Swords}>Об этой атаке уже забыли.</Empty></>
   return <><Head icon={SEC_ICON[o.sec]} title={`Удар: ${SEC[o.sec].n.toLowerCase()}`} sub={`${o.name}. ${o.ccs.slice(0, 3).map(land).join(', ')}${o.ccs.length > 3 ? ` и ещё ${o.ccs.length - 3}` : ''}`} tone={o.end || o.over ? '' : 'bad'} /><div class="body">
     <div class="metric-n"><b class="numeral">{pct(o.force)}</b><small>{o.end ? 'Всё закончилось' : o.over ? 'Вас выгнали, испорченное чинят' : `${o.stageN}. Столько работы стоит`}</small></div>
