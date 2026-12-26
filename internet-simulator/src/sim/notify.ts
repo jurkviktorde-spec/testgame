@@ -12,7 +12,7 @@ import type { AttackKind, Incident, PlannedIncident } from './types'
  * From these numbers the native code follows the repair exactly like the simulation does: see `course`.
  */
 export interface Track {
-  id: string; at: number; title: string; short: string; text: string; place: string; people: number; devices: number; servers: number; towers?: number /* cell towers of the player's provider */; phones?: 1 /* trouble of the player's phones: no servers and no towers */
+  id: string; at: number; title: string; short: string; text: string; place: string; people: number; devices: number; servers: number; info?: 1 /* a piece of news, there is nothing to repair */
   duty: number; dutyBy: number; byMs: number; bk: number; stages: { n: string; ms: number }[]; start: number; by: number; mine: boolean
   lat: number; lon: number; line: number[]
   atk?: AtkTrack
@@ -55,7 +55,7 @@ export function course(t: Track, start = t.start, by = t.by) {
 }
 /** Which incidents become notifications: size filter, quiet hours, grouping. The daily limit is applied when a notification is shown. */
 export function buildNotes(sim: Sim, planned: PlannedIncident[], set: NotifySettings, realNow: number, own: (until: number, shift: number) => Track[] = () => []): NotePlan {
-  const shift = realNow - sim.s.time, tracks: Track[] = sim.s.incidents.map(i => trackOf(sim, i, shift)), notes: Note[] = [], bells = (sim.s.bells ?? []).length
+  const shift = realNow - sim.s.time, tracks: Track[] = sim.s.incidents.filter(i => !i.atk?.me).map(i => trackOf(sim, i, shift)), notes: Note[] = [], bells = (sim.s.bells ?? []).length
   if (set.on) for (const p of planned) {
     if (notes.length >= NOTES_MAX || tracks.length >= NOTES_MAX * 2) break
     const at = p.at + shift; if (at < realNow) continue
@@ -66,7 +66,7 @@ export function buildNotes(sim: Sim, planned: PlannedIncident[], set: NotifySett
     if (last && at - last.at < GROUP_MS && last.tracks.length < 6) last.tracks.push(tracks.length - 1); else notes.push({ id: 1000 + notes.length, at, tracks: [tracks.length - 1] })
   }
   if (set.on) for (const k of own(planned.length ? planned[planned.length - 1].at : sim.s.time + 14 * 86400000, shift)) {
-    if (k.at < realNow) { tracks.push(k); continue } if (tracks.length >= NOTES_MAX * 2 || k.people < 50 || (set.onlyBig && k.people < 1e6) || (set.quiet && inQuiet(k.at, set.quietFrom, set.quietTo))) continue
+    if (k.at < realNow) { tracks.push(k); continue } if (tracks.length >= NOTES_MAX * 2 || (set.onlyBig && (k.info ? k.devices : k.people) < 1e6) || (set.quiet && inQuiet(k.at, set.quietFrom, set.quietTo))) continue
     tracks.push(k); const near = notes.find(n => Math.abs(n.at - k.at) < GROUP_MS && n.tracks.length < 6); if (near) near.tracks.push(tracks.length - 1); else notes.push({ id: 0, at: k.at, tracks: [tracks.length - 1] })
   }
   notes.sort((a, b) => a.at - b.at).splice(NOTES_MAX); notes.forEach((n, i) => (n.id = 1000 + i))

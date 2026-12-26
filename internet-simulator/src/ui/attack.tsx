@@ -1,4 +1,4 @@
-import { Bot, Check, CircleDot, DatabaseBackup, Fingerprint, KeyRound, Mail, Route, Search, Shield, ShieldAlert, ShieldCheck, Share2, Skull, UserX, Waves, Package, BookOpen, Unplug, MapPin, HeartHandshake, RefreshCw } from 'lucide-preact'
+import { Bot, Check, Eraser, UserRoundCog, CircleDot, DatabaseBackup, Fingerprint, KeyRound, Mail, Route, Search, Shield, ShieldAlert, ShieldCheck, Share2, Skull, UserX, Waves, Package, BookOpen, Unplug, MapPin, HeartHandshake, RefreshCw } from 'lucide-preact'
 import { useMemo, useState } from 'preact/hooks'
 import { feel, live, nav, sfx, sim, toast } from '../app/client'
 import { use } from '../app/store'
@@ -15,7 +15,7 @@ import { Reply, Said } from './talk'
 import { whenText } from './words'
 
 const about = (ms: number) => duration(roughly(ms)), records = (n: number) => `${big(n)} ${plural(n >= 1e5 ? 5 : n, 'запись', 'записи', 'записей')}`
-export const ATK_ICON: Record<AttackKind, IconT> = { ddos: Waves, ransom: Skull, hack: UserX, theft: Fingerprint, hijack: Route, spoof: BookOpen, phish: Mail, botnet: Bot, supply: Package }
+export const ATK_ICON: Record<AttackKind, IconT> = { ddos: Waves, ransom: Skull, hack: UserX, theft: Fingerprint, hijack: Route, spoof: BookOpen, phish: Mail, botnet: Bot, supply: Package, wiper: Eraser, brute: KeyRound, insider: UserRoundCog }
 const ACT_ICON: Record<Defence, IconT> = { repel: ShieldAlert, isolate: Unplug, shield: Shield, passwords: KeyRound, restore: DatabaseBackup, trace: Search }
 const GUARD_ICON: Record<Guard, IconT> = { filter: Waves, copy: DatabaseBackup, patch: RefreshCw, twofa: KeyRound }
 /** How serious an attack is, as five steps and a word. */

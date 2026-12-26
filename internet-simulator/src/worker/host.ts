@@ -16,8 +16,7 @@ import { shift, TEST } from '../app/time'
 import { CLOSED, COMPLAIN } from '../sim/apps'
 import { hitLine, threatLine } from '../sim/sites'
 import { getMetrics, putMetrics } from './db'
-import { attach, ispApi, ispTick, ispTracks, takeActions } from './isp'
-import { attachFon, fonApi, fonTick, fonTracks, takeFon, useFon } from './fon'
+import { attachLab, labApi, labTracks, labTrim } from './lab'
 
 const world = data as unknown as WorldData
 /** Fast picture of the world, sent several times a second. Typed arrays follow the order of world.nodes and of all cable sections. */
@@ -52,7 +51,7 @@ export function snap(force = false): Snap {
   sig = now; const events = evs.concat(sim.drain()); evs = []
   return { time: s.time, mood: sim.voice?.worldMood() ?? 74, online: sim.online, demand: sim.totalDemand, offline: sim.totalOffline, offlineDev: sim.totalOfflineDev, devices: sim.devicesOnline(), serversDown: sim.serversDown, servers: w.totalServers, trust: s.trust, traffic: sim.worldTraffic(), load: sim.worldLoad(), latency: lat / Math.max(1, sim.totalDemand), nodeLoad: sim.load.cpu.slice(), nodeState, segLoad: Float32Array.from(segLoad), segDown: Uint8Array.from(segDown), users, off, latencyBy: r.latency.slice(), loadBy: Float32Array.from(C, (_, i) => Math.min(1, sim.load.countryLoad(i))), apps: Uint8Array.from(sim.sites.now(), a => a.world), scenario: s.scenario, events, slow }
 }
-export function tick(real: number) { sim.tick(real); ispTick(); fonTick() }
+export function tick(real: number) { sim.tick(real) }
 /** How far the world is behind the clock of the device, ms. */
 export const behind = (wall: number) => wall - sim.s.time
 export const running = () => !!sim && !paused
@@ -90,6 +89,8 @@ function usualPeak(id: string, until: number): number {
 const peak = (id: string) => { let m = sim.s.stats.since > sim.s.time - DAY ? usualPeak(id, sim.s.stats.since) : 0; for (const p of sim.metrics.series(id, id === 'world' ? 4 : 0, sim.s.time - DAY, sim.s.time)) m = Math.max(m, p.v); return Math.max(m, live(id).load) }
 function allUptime() { if (Math.abs(sim.s.time - uptimeCache.at) > 60000 * 5 || uptimeCache.at < 0) { uptimeCache.at = sim.s.time; uptimeCache.map = sim.journal.allObjects() } return uptimeCache.map }
 
+/** Notifications of versions before 1.5 may still speak about an operator or a phone maker. */
+const own = (l: NativeAction[]) => l.filter(a => !/^(isp|fon|lab)/.test(a.id))
 /** What happened while the game was closed. */
 function away(r: ReturnType<Sim['resume']>): Away {
   const s = sim.s, own = sim.mine(), days = s.stats.days
@@ -97,28 +98,28 @@ function away(r: ReturnType<Sim['resume']>): Away {
 }
 /** Everything the interface can ask for or order. */
 export const api = {
-  ...ispApi, ...fonApi,
+  ...labApi,
   async start(o: { slot: string; state: string | null; now: number; skew?: number; actions: NativeAction[]; name: string; scenario?: string; away?: boolean }): Promise<Away | null> {
     let st: GameState | null = null; try { st = o.state ? JSON.parse(o.state) : null } catch { st = null }
     const fresh = !st; key = o.slot; st ??= newGame((o.now % 2147483647) | 0, o.now, o.name, !o.scenario); if (fresh) st.skew = o.skew ?? 0
     let m: Metrics | null = null; if (!fresh) { const d = (await getMetrics(key)) as ReturnType<Metrics['export']> | undefined; if (d?.v === 2) try { m = Metrics.import(d) } catch { m = null } }
     sim = new Sim(world, st); if (m) { for (const id of sim.entityIds()) m.addId(id); sim.metrics = m } uptimeCache.at = -1; sig = ''; evs = []; saveMetricsAt = Date.now()
-    sim.flow(); sim.updateNet(); let gone: Away | null = null
+    sim.flow(); sim.updateNet(); attachLab(sim); let gone: Away | null = null
     if (o.scenario) sim.startScenario(o.scenario)
-    else if (sim.s.savedAt) { const r = sim.resume(o.now, takeFon(takeActions(o.actions)), o.skew); sim.events = []; gone = away(r) }
-    attach(sim); attachFon(sim); sim.record(); paused = false; return gone
+    else if (sim.s.savedAt) { const r = sim.resume(o.now, own(o.actions), o.skew); sim.events = []; gone = away(r) }
+    sim.record(); paused = false; return gone
   },
   /** The game goes to the background: choose the future, return what has to be stored. */
   save(o: { now: number; set: NotifySettings; pause: boolean }): { state: string; plan: string } {
     const s = sim.s; if (o.pause) { paused = true }
     if (!s.sandbox) return { state: '', plan: '' }
-    const planned = sim.plan(o.now), plan = JSON.stringify(buildNotes(sim, planned, o.set, o.now, (until, shift) => [...ispTracks(until, shift), ...fonTracks(until, shift)])), state = JSON.stringify(s)
+    labTrim(); const planned = sim.plan(o.now), plan = JSON.stringify(buildNotes(sim, planned, o.set, o.now, labTracks)), state = JSON.stringify(s)
     if (!o.pause) s.savedAt = 0
     if (o.pause || Date.now() - saveMetricsAt > 150000) { saveMetricsAt = Date.now(); void putMetrics(key, sim.metrics.export()) }
     return { state, plan }
   },
   /** The game is visible again, or the clock of the device has jumped: catch up with it. */
-  back(o: { now: number; skew: number; actions: NativeAction[] }): Away | null { paused = false; const long = Math.abs(o.now - sim.s.time) > 90000 || o.skew !== (sim.s.skew ?? 0) || !!sim.s.savedAt; if (!long) return null; const r = sim.resume(o.now, takeFon(takeActions(o.actions)), o.skew); useFon(); sim.events = sim.events.filter(e => e.e === 'scenario'); return away(r) },
+  back(o: { now: number; skew: number; actions: NativeAction[] }): Away | null { paused = false; const long = Math.abs(o.now - sim.s.time) > 90000 || o.skew !== (sim.s.skew ?? 0) || !!sim.s.savedAt; if (!long) return null; const r = sim.resume(o.now, own(o.actions), o.skew); sim.events = sim.events.filter(e => e.e === 'scenario'); return away(r) },
   /** Moves the clock of a test build. In a release build this does nothing. */
   testClock(wall: number, mono: number) { if (TEST) { shift.wall += wall; shift.mono += mono } },
   // ---- attacks
@@ -130,7 +131,7 @@ export const api = {
   /** Everything the attack screen shows. */
   atk(id: string) {
     const i = sim.s.incidents.find(x => x.id === id); if (!i?.atk) return null; const c = courseOf(i), t = sim.s.time, k = stageAt(c, t), def = ATK[i.kind as AttackKind], found = t >= c.found, to = Math.max(t, i.at + 60000)
-    return { stage: k, stages: STAGES.map((name, q) => ({ name, at: c.stage.find(x => x[1] === q)?.[0] ?? 0, text: q < 4 ? def.texts[q] : c.heal ? 'Возвращаем испорченное' : 'Чужих выгнали, всё приходит в норму' })).map(x => ({ ...x, at: x.at && x.at <= t ? x.at : 0 })), next: c.stage.find(x => x[0] > t && x[1] < 4)?.[0] ?? 0, threat: threat(i.impact.people), harm: valueAt(c, c.harm, t), mal: valueAt(c, c.mal, t), loot: Math.round(valueAt(c, c.loot, t)), lootMax: i.atk.loot, group: found ? GROUPS[i.atk.group] : '', tracing: !!i.atk.acts.trace && !found ? c.found : 0, over: t >= c.over, overAt: i.start ? c.over : 0, end: i.start ? c.end : 0, heal: c.heal,
+    return { stage: k, stages: STAGES.map((name, q) => ({ name, at: c.stage.find(x => x[1] === q)?.[0] ?? 0, text: q < 4 ? def.texts[q] : c.heal ? 'Возвращаем испорченное' : 'Чужих выгнали, всё приходит в норму' })).map(x => ({ ...x, at: x.at && x.at <= t ? x.at : 0 })), next: c.stage.find(x => x[0] > t && x[1] < 4)?.[0] ?? 0, threat: threat(i.impact.people), harm: valueAt(c, c.harm, t), mal: valueAt(c, c.mal, t), loot: Math.round(valueAt(c, c.loot, t)), lootMax: i.atk.loot, group: i.atk.me ? 'Это вы' : found ? GROUPS[i.atk.group] ?? '' : '', me: !!i.atk.me, own: i.atk.own ?? null, vir: i.atk.vir ?? '', tracing: !!i.atk.acts.trace && !found ? c.found : 0, over: t >= c.over, overAt: i.start ? c.over : 0, end: i.start ? c.end : 0, heal: c.heal,
       infected: i.atk.inf.map((x, q) => ({ id: x.id, name: sim.name(x.id), on: c.hits[q] <= t && t < c.clean })).filter((_, q) => c.hits[q] <= t), curve: sim.atkCurve(i, to), from: i.at, to,
       acts: (Object.keys(DEFENCE_NAME) as Defence[]).filter(a => def.acts[a]).map(a => ({ id: a, name: DEFENCE_NAME[a], hint: def.acts[a]!.hint, at: i.atk!.acts[a] ?? 0, no: canAct(i, a, t) })), guard: (Object.keys(GUARD) as Guard[]).filter(g => i.atk!.guard[g]).map(g => GUARD[g].name) }
   },

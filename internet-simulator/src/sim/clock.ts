@@ -1,5 +1,4 @@
-import { shiftFon } from '../fon/shift'
-import { shiftIsp } from '../isp/shift'
+import { shiftLab } from '../lab/shift'
 import type { Metrics } from './metrics'
 import type { GameState } from './types'
 
@@ -39,8 +38,8 @@ export function shiftWorld(s: GameState, m: Metrics | null, d: number) {
   if (s.scenario) s.scenario.from += d
   if (s.talk) { const q = s.talk; log(q.press); log(q.feed); for (const p of q.feed) for (const r of p.re) r.t += d; q.next = mv(q.next); for (const x of q.vows) { x.at += d; x.until += d } for (const k in q.said) shiftAll(q.said[k], d); for (const k in q.arc) q.arc[k].next = mv(q.arc[k].next); q.rec.at = mv(q.rec.at); q.calmAt = mv(q.calmAt) }
   if (s.traced) shiftAll(s.traced, d)
-  if (s.isp) shiftIsp(s.isp, d); if (s.fon) shiftFon(s.fon, d)
+  if (s.lab) shiftLab(s.lab, d)
   m?.shift(d)
 }
 const shiftAll = (o: Partial<Record<string, number>>, d: number) => { for (const k in o) o[k]! += d }
-function shiftAtk(a: { acts: Partial<Record<string, number>> }, d: number) { shiftAll(a.acts, d) } // the spreading is counted from the beginning of the attack
+export function shiftAtk(a: { acts: Partial<Record<string, number>>; own?: { more?: number; swap?: number; leave?: number } }, d: number) { shiftAll(a.acts, d); if (a.own) for (const k of ['more', 'swap', 'leave'] as const) if (a.own[k]) a.own[k]! += d } // the spreading is counted from the beginning of the attack

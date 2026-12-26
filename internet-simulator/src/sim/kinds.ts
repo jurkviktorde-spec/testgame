@@ -46,4 +46,4 @@ export const KINDS: Record<IncidentKind, KindDef> = {
   off: { name: 'Выключено вручную', weight: 0, targets: [], k: 1, hours: [0.1, 2], duty: [1, 1], bypass: [5, 5], bk: 0.9, causes: ['Вы выключили этот объект'], stages: [['on', 'Включаем питание', 1]], methods: [REMOTE] },
 }
 export const LONG: IncidentKind[] = ['anchor', 'quake', 'fire', 'flood']
-export const EMOJI: Record<IncidentKind, string> = { anchor: '⚓', quake: '🌋', dig: '🚜', power: '⚡', heat: '🌡️', fire: '🔥', flood: '🌊', bgp: '🧭', dns: '📒', cert: '🔒', update: '🧩', ddos: '🤖', disk: '💾', viral: '🎬', overload: '📈', off: '⏻', ransom: '🔐', hack: '🕳️', theft: '🗃️', hijack: '🪧', spoof: '🎭', phish: '🎣', botnet: '🫖', supply: '📦' }
+export const EMOJI: Record<IncidentKind, string> = { anchor: '⚓', quake: '🌋', dig: '🚜', power: '⚡', heat: '🌡️', fire: '🔥', flood: '🌊', bgp: '🧭', dns: '📒', cert: '🔒', update: '🧩', ddos: '🤖', disk: '💾', viral: '🎬', overload: '📈', off: '⏻', ransom: '🔐', hack: '🕳️', theft: '🗃️', hijack: '🪧', spoof: '🎭', phish: '🎣', botnet: '🫖', supply: '📦', wiper: '🧽', brute: '🗝️', insider: '🕴️' }

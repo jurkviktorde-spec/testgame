@@ -11,7 +11,7 @@ import { bypassPlan, HOUR, hwAt, lossAt, MIN, nextMoment, repairEnd, repairStage
 import { hash01, nextRand } from './rng'
 import { DAY, inService, Journal, SERVICES } from './journal'
 import { shiftWorld } from './clock'
-import { ATK, ATTACKS, canAct, courseOf, DEFENCE_NAME, GROUPS, GUARD, isAttack, makeAtk, stageAt, STAGES, valueAt, dutyAct } from './attacks'
+import { ATK, ATTACKS, canAct, courseOf, DEFENCE_NAME, GROUPS, lasting, GUARD, isAttack, makeAtk, stageAt, STAGES, valueAt, dutyAct, guardPlan } from './attacks'
 import { CH, Metrics } from './metrics'
 import { AppModel, APPS } from './apps'
 import { Sites } from './sites'
@@ -104,9 +104,10 @@ export class Sim {
     for (const id in this.s.offs) this.serversDown += this.s.offs[id].servers * this.offFactor(id)
     this.serversDown = Math.min(this.w.totalServers, Math.round(this.serversDown))
     let d = 0, o = 0, dev = 0
-    for (let c = 0; c < C.length; c++) { const x = onlineDemand(C[c], t, ev); this.demand[c] = x; raw[c] = Math.min(raw[c] + x * this.offShare[c], x * 0.97); this.retry[c] = Math.min(raw[c], this.retry[c] + x * this.offServe[c]); d += x; o += raw[c]; dev += raw[c] * C[c].dev }
+    for (let c = 0; c < C.length; c++) { const x = onlineDemand(C[c], t, ev); this.demand[c] = x; raw[c] = Math.min(raw[c] + x * (this.offShare[c] + (this.lost ? this.lost[c] : 0)), x * 0.97); this.retry[c] = Math.min(raw[c], this.retry[c] + x * this.offServe[c]); d += x; o += raw[c]; dev += raw[c] * C[c].dev }
     this.totalDemand = d; this.totalOffline = o; this.totalOfflineDev = dev
   }
+  /** Viruses: share of people whose devices do not work, share of servers that are out, both by country; what else moves with the world. */ lost: Float64Array | null = null; sick: Float64Array | null = null; side: ((t: number) => void) | null = null; onAtk: ((i: Incident, e: 'traced' | 'over') => void) | null = null
   offShare = new Float64Array(0); private offServe = new Float64Array(0)
   get online() { return this.totalDemand - this.totalOffline }
   devicesOnline() { let v = 0; this.data.countries.forEach((c, i) => { v += (this.demand[i] - this.offline[i]) * c.dev }); return v }
@@ -275,7 +276,7 @@ export class Sim {
     const i = this.s.incidents.find(x => x.id === id); if (!i?.atk) return 'Атака закончилась'; const t = Math.max(this.s.time, i.at), no = canAct(i, a, t); if (no) { if (!duty) this.emit({ e: 'toast', text: no, tone: 'info' }); return no }
     const before = courseOf(i); i.atk.acts[a] = t; const c = courseOf(i), kind = ATK[i.kind as AttackKind].acts[a]!.e
     if (!i.start && kind !== 'slow' && !(kind === 'find' && !ATK[i.kind as AttackKind].acts[a]!.ends)) { i.start = t; i.byPlayer = !duty; this.voice?.started(i, duty); this.emit({ e: 'fixing', id }) } else if (!duty && c.end < before.end) i.byPlayer = true
-    i.log.push({ t, text: duty ? 'Дежурная команда отбивает атаку сама' : `${DEFENCE_NAME[a]}: приказ отдан` }); this.dirty = true; this.sites.drop()
+    i.log.push({ t, text: duty ? (i.atk.own ? `Защитники: ${DEFENCE_NAME[a].toLowerCase()}` : 'Дежурная команда отбивает атаку сама') : `${DEFENCE_NAME[a]}: приказ отдан` }); this.dirty = true; this.sites.drop()
     if (!duty) { const left = c.over - t; this.emit({ e: 'toast', tone: 'ok', text: { stop: `Чужих выгоним примерно через ${duration(Math.max(MIN, Math.round(left / MIN) * MIN))}`, cut: 'Объект отрезан от сети: дальше атака не пройдёт', damp: 'Щит поднимается, лишние запросы отсекаются', slow: 'Дверей у атаки стало меньше, она идёт медленнее', heal: c.heal ? `Восстанавливаем, осталось около ${duration(Math.max(MIN, Math.round((c.end - t) / MIN) * MIN))}` : 'Возвращаем всё из копии', find: 'Идём по следу' }[kind] }) }
     return ''
   }
@@ -285,16 +286,36 @@ export class Sim {
     if (ids.length > 1) this.emit({ e: 'toast', tone: n ? 'ok' : 'info', text: n ? `${GUARD[g].name}: ставим на ${n} ${n === 1 ? 'объект' : 'объектов'}` : 'Там это уже есть' }); void last; return n
   }
   private atkSettle(i: Incident) {
+    const o = i.atk!.own; if (o) for (const [a, ms] of o.plan) if (this.s.time >= i.at + ms && !i.atk!.acts[a] && !o.leave) this.defend(i.id, a, true)
     const t = this.s.time; if (!i.start && t >= i.at + i.duty) this.defend(i.id, dutyAct(i), true)
     const c = courseOf(i), k = stageAt(c, t), n = ATK[i.kind as AttackKind]
     while (i.stage < k) { i.stage++; if (!c.stage.some(x => x[1] === i.stage)) continue; const text = i.stage < 4 ? n.texts[i.stage] : c.heal ? 'Чужих выгнали, чиним испорченное' : 'Атака отбита'; i.log.push({ t, text }); this.emit({ e: 'stage', id: i.id, text: i.stage < 4 ? `${STAGES[i.stage]}: ${text.toLowerCase()}` : text }); this.dirty = true; this.voice?.attack(i, i.stage) }
     c.hits.forEach((x, q) => { if (x === t || (x < t && x > t - 1)) { i.log.push({ t, text: `Заражён ещё один узел: ${this.name(i.atk!.inf[q].id)}` }); this.dirty = true } })
-    if (c.found === t) { (this.s.traced ??= {})[i.atk!.group] = t; i.log.push({ t, text: `Источник найден: это «${GROUPS[i.atk!.group]}»` }); this.emit({ e: 'toast', text: `Источник найден: «${GROUPS[i.atk!.group]}»`, tone: 'ok' }) }
+    if (c.found === t && i.atk!.me) { if (i.atk!.own) { i.atk!.own.caught = true; i.log.push({ t, text: 'Защитники вышли на ваш след' }); this.emit({ e: 'toast', text: 'Защитники вышли на ваш след', tone: 'bad' }); this.onAtk?.(i, 'traced') } } else if (c.found === t) { (this.s.traced ??= {})[i.atk!.group] = t; i.log.push({ t, text: `Источник найден: это «${GROUPS[i.atk!.group]}»` }); this.emit({ e: 'toast', text: `Источник найден: «${GROUPS[i.atk!.group]}»`, tone: 'ok' }) }
     if (t >= c.end) this.resolve(i)
   }
   /** Course of an attack for the charts: harm and hostile requests. */
   atkCurve(i: { at: number; kind: IncidentKind; atk?: Incident['atk']; r: number }, to: number, n = 80) { const c = courseOf(i), f = (v: number[]) => Array.from({ length: n + 1 }, (_, k) => Math.round(valueAt(c, v, i.at + ((to - i.at) * k) / n) * 1000) / 1000); return { harm: f(c.harm), mal: f(c.mal) } }
 
+  /** An attack that the player starts. The defenders answer on their own. */
+  strike(kind: AttackKind, target: string, o: { nm: string; pow: number; hide: number; army: string; bots: number; heat: number }): Incident | null {
+    if (this.incidentAt(target) || !this.w.node(target)) return null
+    const r = this.rand(), im = this.impact(kind, target, -1), flood = kind === 'ddos' || kind === 'botnet', arm = flood && o.bots > 0 ? 1 + Math.min(0.9, Math.max(0, Math.log10(o.bots / 1e4)) * 0.22) : 1, k = [0.65, 1, 1.4][o.pow - 1] * arm, C = this.data.countries, by = im.by.map(([c, p]) => [c, Math.round(Math.min(this.demand[c] * 0.88 - this.offline[c], p * k))] as [number, number]).filter(x => x[1] > 0), people = by.reduce((a, x) => a + x[1], 0)
+    const impact: Impact = { people, devices: Math.round(by.reduce((a, [c, p]) => a + p * C[c].dev, 0)), servers: Math.max(1, Math.round(Math.min(this.w.node(target)!.srv, im.servers * k))), by }, atk = lasting(makeAtk(kind, r, { ...this.ns(target).def }, people, this.neighbours(target, 4 + o.pow * 2), -1), o.pow)
+    atk.mal = Math.min(1, atk.mal * k); atk.me = 1; atk.own = { nm: o.nm, pow: o.pow, hide: o.hide, army: o.army, bots: o.bots, plan: guardPlan(kind, atk.d, r, o.hide, o.heat) }; atk.duty = Math.max(atk.duty, atk.own.plan[atk.own.plan.length - 1][1]) + HOUR
+    return this.spawn({ kind, target, seg: -1, id: this.newId(), at: this.s.time, r, impact, atk }, this.replaying, true)
+  }
+  /** Orders of the player to a running attack: stronger, another way in, away. */
+  order(id: string, k: 'more' | 'swap' | 'leave'): string {
+    const i = this.s.incidents.find(x => x.id === id), o = i?.atk?.own, t = this.s.time; if (!i || !o) return 'Атака закончилась'; const c = courseOf(i); if (t >= c.over) return 'Защитники уже закрыли дверь'; if (o[k]) return 'Уже сделано'
+    if (k === 'swap' && !Object.keys(i.atk!.acts).some(a => ATK[i.kind as AttackKind].acts[a as Defence]?.e === 'damp')) return 'Пока вас ничто не сдерживает'
+    o[k] = t; if (k === 'more') for (const p of o.plan) if (i.at + p[1] > t) p[1] = Math.round(t - i.at + (i.at + p[1] - t) * 0.6); i.log.push({ t, text: { more: 'Вы бросили в атаку все силы', swap: 'Вы сменили приём, щит помогает хуже', leave: 'Вы уходите и заметаете следы' }[k] }); this.dirty = true; this.sites.drop(); return ''
+  }
+  /** A virus reaches a real server: an attack like any other, only without orders. */
+  infect(kind: AttackKind, target: string, vir: string, nm: string, group: number /* -1 = the player */): Incident | null {
+    if (this.incidentAt(target) || !this.isOn(target)) return null; const r = this.rand(), impact = this.impact(kind, target, -1), atk = makeAtk(kind, r, { ...this.ns(target).def }, impact.people, this.neighbours(target), group); atk.vir = vir; if (group < 0) atk.me = 1
+    const i = this.spawn({ kind, target, seg: -1, id: this.newId(), at: this.s.time, r, impact, atk }, this.replaying, false); i.title = `Вирус «${nm}»: ${this.name(target)}`; i.cause = `Вирус «${nm}» добрался до серверов`; const e = this.entry(i.id); if (e) e.n = i.title; return i
+  }
   methods(i: Incident): Method[] { return KINDS[i.kind].methods }
   /** Starts the repair with one press. The repair itself takes its realistic time. */
   fix(id: string, method?: string, duty = false) {
@@ -305,7 +326,7 @@ export class Sim {
     i.start = Math.max(this.s.time, i.at); i.byPlayer = !duty; i.stage = 0; i.log.push({ t: i.start, text: duty ? 'Дежурная команда начала ремонт сама' : `Ремонт начат: ${m.name.toLowerCase()}` }, { t: i.start, text: i.stages[0].name })
     this.s.stats.spent += 0.4 + i.impact.servers / 40000; this.voice?.started(i, duty); this.emit({ e: 'fixing', id })
   }
-  fixAll() { let n = 0; for (const i of [...this.s.incidents]) { if (!i.start) { this.fix(i.id); n++ } if (!i.by) { this.detour(i.id); n++ } } return n }
+  fixAll() { let n = 0; for (const i of [...this.s.incidents]) { if (i.atk?.me) continue; if (!i.start) { this.fix(i.id); n++ } if (!i.by) { this.detour(i.id); n++ } } return n }
   /** More crews shorten the work that is still ahead; the road, the weather and the tests take as long as before. */
   moreCrews(id: string) {
     const i = this.s.incidents.find(x => x.id === id); if (!i || i.crews >= 3) return
@@ -341,7 +362,7 @@ export class Sim {
     const rep = (st.rep[i.kind] ??= [0, 0, 0]); rep[0]++; rep[1] += run ? now - i.at : repairMs; rep[2] += back
     if (mine) { st.fixed++; this.dayStat(now).fixed++; if (stars === 3) st.stars3++; if (!st.fastest || back < st.fastest) st.fastest = back; if (s.scenario) s.scenario.fixed++ } else st.auto++
     st.regained += i.impact.people; this.voice?.over(item)
-    this.dirty = true; this.emit({ e: 'resolved', item })
+    if (i.atk) this.onAtk?.(i, 'over'); this.dirty = true; this.emit({ e: 'resolved', item })
   }
   /** Share of people online over the whole incident, for the drop and recovery chart. Follows from the same formula as the simulation. */
   curveOf(i: Incident, to: number, n = 80): number[] { const out: number[] = []; for (let k = 0; k <= n; k++) out.push(Math.round((1 - lossAt(i, i.at + ((to - i.at) * k) / n)) * 1000) / 1000); return out }
@@ -427,14 +448,14 @@ export class Sim {
     this.carry += real; const whole = Math.floor(this.carry); this.carry -= whole; this.run(s.time + whole)
     this.ruleClock += sec; if (this.ruleClock > 1.5) { this.ruleClock = 0; this.applyRules(); this.checkAchievements() }
     this.sampleClock += sec; if (this.sampleClock >= 0.5) { this.sampleClock = 0; this.flow(); this.sample(); this.record() }
-    this.refreshNet(real); this.watch(); if (s.scenario && !s.scenario.done) this.tickScenario()
+    this.side?.(s.time); this.refreshNet(real); this.watch(); if (s.scenario && !s.scenario.done) this.tickScenario()
     this.prune()
   }
   private carry = 0
   /** Step of the replay after an absence, ms: the load and the measurements are calculated this often. */
   flowEvery = 5000; private recEvery = 5000; private recNext = 0; private netStep = HOUR; private netNext = 0
   /** Load, network and measurements while the world runs fast or the game was closed. */
-  private away() { const t = this.s.time; if (t - this.loadAt >= this.flowEvery) this.flow(); if (t >= this.netNext) { this.netNext = t + this.netStep; this.updateNet() } if (t >= this.recNext) { this.recNext = t + this.recEvery; this.record() } }
+  private away() { const t = this.s.time; this.side?.(t); if (t - this.loadAt >= this.flowEvery) this.flow(); if (t >= this.netNext) { this.netNext = t + this.netStep; this.updateNet() } if (t >= this.recNext) { this.recNext = t + this.recEvery; this.record() } }
   /** Brings the live load up to the current moment. */
   flow() {
     const s = this.s, dt = this.loadAt ? s.time - this.loadAt : 0; if (this.loadAt && dt <= 0) return; this.loadAt = s.time; this.recount()
@@ -444,7 +465,7 @@ export class Sim {
   private nodeInput(k: number): NodeInput {
     const n = this.w.nodes[k], id = n.id, st = this.ns(id), off = this.s.offs[id], w = off ? off.w * this.offFactor(id) : 0, inc = this.busy.get(id), hw = inc ? this.hw(inc) : 0, jammed = inc && !inc.atk && (inc.kind === 'ddos' || inc.kind === 'viral' || inc.kind === 'overload')
     const infected = this.infected.get(id) ?? 0, atk = inc?.atk ? courseOf(inc) : null
-    return { avail: (1 - infected * 0.4) * (1 - w) * (this.s.offs['c:' + n.cc] && n.t !== 'sat' ? 1 - this.offFactor('c:' + n.cc) : 1) * (st.maint ? 0.1 : 1) * (atk ? 1 - (inc!.atk!.acts.isolate ? 0.97 : KINDS[inc!.kind].k) * hw : inc && !jammed ? 1 - KINDS[inc.kind].k * hw : 1), cap: 1 + st.boost * 0.3 + st.racks * 0.1 + st.links * 0.04, jam: atk ? valueAt(atk, atk.mal, this.s.time) * 0.75 * (1 - this.shielded(id)) : jammed ? hw * 0.4 : 0, heat: inc?.kind === 'heat' ? 17 * hw : inc?.kind === 'fire' ? 40 * hw : 0, cool: st.cool, wear: st.wear }
+    return { avail: (1 - infected * 0.4) * (this.sick && n.t !== 'sat' ? 1 - Math.min(0.8, this.sick[this.w.siteCountry[n.s]] ?? 0) : 1) * (1 - w) * (this.s.offs['c:' + n.cc] && n.t !== 'sat' ? 1 - this.offFactor('c:' + n.cc) : 1) * (st.maint ? 0.1 : 1) * (atk ? 1 - (inc!.atk!.acts.isolate ? 0.97 : KINDS[inc!.kind].k) * hw : inc && !jammed ? 1 - KINDS[inc.kind].k * hw : 1), cap: 1 + st.boost * 0.3 + st.racks * 0.1 + st.links * 0.04, jam: atk ? valueAt(atk, atk.mal, this.s.time) * 0.75 * (1 - this.shielded(id)) : jammed ? hw * 0.4 : 0, heat: inc?.kind === 'heat' ? 17 * hw : inc?.kind === 'fire' ? 40 * hw : 0, cool: st.cool, wear: st.wear }
   }
   private get busy(): Map<string, Incident> { if (this.busyFor !== this.s.incidents || this.busyN !== this.s.incidents.length) { this.busyFor = this.s.incidents; this.busyN = this.s.incidents.length; this.busyMap = new Map(this.s.incidents.map(i => [i.target, i])) } return this.busyMap }
   /** Neighbours of attacked objects that are infected right now, and how strongly. */
@@ -522,7 +543,7 @@ export class Sim {
   plan(realNow: number): PlannedIncident[] {
     const s = this.s
     if (!(s.planEnd - s.time > 9 * DAY || (s.planEnd > s.time && s.queue.length > PLAN_MAX * 0.6)) && (s.freq !== 'off' || (s.atkFreq ?? 'real') !== 'off') && !s.scenario) {
-      this.invalidate(); const fork = new ForkSim(this, structuredClone({ ...s, talk: undefined, history: [], journal: [], old: {} })), out: PlannedIncident[] = []; fork.dry(s.time + PLAN_DAYS * DAY, out)
+      this.invalidate(); const fork = new ForkSim(this, structuredClone({ ...s, lab: undefined, talk: undefined, history: [], journal: [], old: {} })), out: PlannedIncident[] = []; fork.dry(s.time + PLAN_DAYS * DAY, out)
       s.queue = out; s.nextId = fork.s.nextId; s.rng = fork.s.rng; s.nextAt = fork.s.nextAt; s.nextAtk = fork.s.nextAtk; s.planEnd = fork.s.time
     }
     s.savedAt = realNow; s.planId = `${s.seed.toString(36)}-${s.planEnd.toString(36)}-${s.nextId}`; return s.queue

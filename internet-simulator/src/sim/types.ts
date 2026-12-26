@@ -17,7 +17,7 @@ export interface Cable { id: string; name: string; year: number; km: number; cap
 export interface WorldData { countries: Country[]; sites: Site[]; nodes: NetNode[]; cables: Cable[]; land: [number, number, number][]; sat: [number, number, number][] }
 
 export type IncidentKind = 'anchor' | 'quake' | 'dig' | 'power' | 'heat' | 'fire' | 'flood' | 'bgp' | 'dns' | 'cert' | 'update' | 'ddos' | 'disk' | 'viral' | 'overload' | 'off' | AttackKind
-export type AttackKind = 'ddos' | 'ransom' | 'hack' | 'theft' | 'hijack' | 'spoof' | 'phish' | 'botnet' | 'supply'
+export type AttackKind = 'ddos' | 'ransom' | 'hack' | 'theft' | 'hijack' | 'spoof' | 'phish' | 'botnet' | 'supply' | 'wiper' | 'brute' | 'insider'
 /** What the player can do against an attack. */
 export type Defence = 'repel' | 'isolate' | 'shield' | 'passwords' | 'restore' | 'trace'
 /** What can be prepared in advance. */
@@ -37,6 +37,7 @@ export interface Atk {
   rush?: number /* in scenarios the crews are already on duty: answers and repairs take this share of the usual time */
   inf: { id: string; t: number /* ms of the attack's own course */ }[]; guard: Partial<Record<Guard, boolean>>
   acts: Partial<Record<Defence, number>>; rec: number /* ms to repair the damage */; mal: number /* hostile requests at the height, share of capacity */; loot: number /* records that can be stolen */
+  me?: 1 /* started by the player, by hand or by a virus */; own?: import('../lab/types').Own /* orders of the player to an attack */; vir?: string /* the virus behind it */
 }
 /** All times are UTC ms of the device. The course of an incident follows from these fields alone. */
 export interface Incident {
@@ -100,8 +101,7 @@ export interface JournalEntry {
 export interface OldEntity { n: number; m: number; down: number; manual: number; longest: number; fixSum: number; days: Record<number, [number, number, number]> /* day -> ms down, ms manual, incidents */ }
 
 export interface GameState {
-  isp?: import('../isp/types').IspState /* the player's own provider, since 1.3.0 */
-  fon?: import('../fon/types').FonState /* the player's own phones, since 1.4.0 */
+  lab?: import('../lab/types').LabState /* viruses, own attacks and what they do to everyday life, since 1.5.0 */
   v: 1; seed: number; rng: number; time: number /* UTC of the device */; name: string
   nodes: Record<string, Partial<NodeState>>; cables: Record<string, Partial<CableState>>
   custom: { nodes: NetNode[]; cables: Cable[]; sites: Site[]; land: [number, number, number][]; sats: { id: string; name: string; at: number; n: number }[] }

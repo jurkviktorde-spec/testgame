@@ -80,7 +80,7 @@ export function hwAt(i: Incident, t: number): number { if (i.atk) { const c = co
 /** Every moment when the incident changes its behaviour, in order. The simulation stops exactly at these points. */
 export function nextMoment(i: Incident, t: number): number {
   let n = Infinity; const see = (x: number) => { if (x > t && x < n) n = x }
-  if (i.atk) { const c = courseOf(i); c.t.forEach(see); c.hits.forEach(see); see(c.found); see(c.clean); if (!i.start) see(i.at + i.duty); return n }
+  if (i.atk) { const c = courseOf(i); c.t.forEach(see); c.hits.forEach(see); see(c.found); see(c.clean); if (!i.start) see(i.at + i.duty); i.atk.own?.plan.forEach(p => { if (!i.atk!.acts[p[0]]) see(i.at + p[1]) }); return n }
   if (i.start) { let x = i.start; for (const s of i.stages) see((x += s.ms)) } else see(i.at + i.duty)
   if (i.by) { see(i.by + Math.round(i.byMs * 0.35)); see(i.by + i.byMs) } else see(i.at + i.dutyBy)
   return n
